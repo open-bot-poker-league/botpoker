@@ -76,21 +76,21 @@ func TestCheckABI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, f, err := p.CheckABI(Limits{}); err != nil || v != 1 || f == nil || f.Kind != FaultABI {
+	if v, f, err := p.CheckABI(Limits{}, nil); err != nil || v != 1 || f == nil || f.Kind != FaultABI {
 		t.Fatalf("version 1: version %d, %v, %v", v, f, err)
 	}
 	p2, err := Compile(watModule(t, abi.Version, 0, checkReply, ""))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, f, err := p2.CheckABI(Limits{}); err != nil || v != abi.Version || f != nil {
+	if v, f, err := p2.CheckABI(Limits{}, nil); err != nil || v != abi.Version || f != nil {
 		t.Fatalf("version %d: version %d, %v, %v", abi.Version, v, f, err)
 	}
 	p, err = Compile(watModuleStart(t, "unreachable"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, f, err := p.CheckABI(Limits{}); err != nil || f != nil {
+	if _, f, err := p.CheckABI(Limits{}, nil); err != nil || f != nil {
 		t.Fatalf("a trap in bot_start, checked: %v, %v", f, err)
 	}
 	b, err := p.Start(Config{})

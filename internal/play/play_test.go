@@ -807,3 +807,26 @@ func TestSeatNameIsEscaped(t *testing.T) {
 		t.Fatalf("Name() = %q", got)
 	}
 }
+
+// A table counts as playing while its hands are played, and no longer after.
+func TestTrackTables(t *testing.T) {
+	t.Parallel()
+	ctx, playing := TrackTables(context.Background())
+	during := false
+	log := writer(func(b []byte) (int, error) {
+		during = during || playing()
+		return len(b), nil
+	})
+	if playing() {
+		t.Error("playing before any table")
+	}
+	if _, err := playAt(t, filepath.Join(t.TempDir(), "h.sqlite"), ctx, one(perches(t, "")), Options{Hands: 1000, Seed: 3, Log: log}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if !during {
+		t.Error("never playing during the table")
+	}
+	if playing() {
+		t.Error("still playing after the table")
+	}
+}

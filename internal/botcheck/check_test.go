@@ -208,7 +208,7 @@ func TestACheckThatFailsSaysSo(t *testing.T) {
 		t.Errorf("%T %v", err, err)
 	}
 	empty := new(arena.Program) // the host panics as it loads it
-	if _, f, err := empty.CheckABI(arena.Limits{}); err != nil || f == nil || f.Kind != arena.FaultHost {
+	if _, f, err := empty.CheckABI(arena.Limits{}, nil); err != nil || f == nil || f.Kind != arena.FaultHost {
 		t.Fatalf("the empty program: %v, %v", f, err)
 	}
 	session.CompileWith(func(context.Context, []byte) (*arena.Program, error) { return empty, nil })

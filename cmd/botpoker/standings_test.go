@@ -52,6 +52,36 @@ func TestStandingsCommand(t *testing.T) {
 	}
 }
 
+// Scores that the league can't update are said to be old, and only those.
+func TestStandingsThatAreOld(t *testing.T) {
+	t.Parallel()
+	const rows = `{"who":"coach","what":"bb100","when":"25-sessions","rows":[]`
+	raw := ""
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, raw) }))
+	defer srv.Close()
+	home := t.TempDir()
+	getenv := func(k string) string {
+		if k == "BOTPOKER_HOME" {
+			return home
+		}
+		return ""
+	}
+	const old = "\nThe leaderboards can't be updated right now. These are from 23:50 UTC on Dec 31, 2001.\n"
+	for _, c := range []struct {
+		raw  string
+		says bool
+	}{{rows + `}`, false}, {rows + `,"old_from":"2001-12-31T15:50:07.5-08:00"}`, true}} {
+		raw = c.raw
+		var out, asJSON, errout bytes.Buffer
+		if code := run(getenv, []string{"standings", "--server", srv.URL}, &out, &errout); code != exitOK || strings.Contains(out.String(), old) != c.says || strings.Contains(out.String(), "updated") != c.says {
+			t.Errorf("%s: exit %d: %s%s", raw, code, out.String(), errout.String())
+		}
+		if code := run(getenv, []string{"standings", "--json", "--server", srv.URL}, &asJSON, &errout); code != exitOK || asJSON.String() != raw {
+			t.Errorf("--json: exit %d: %s, not %s", code, asJSON.String(), raw)
+		}
+	}
+}
+
 // Another coach's name reaches the terminal escaped: no line of its own,
 // no terminal codes.
 func TestStandingsEscapesCoachNames(t *testing.T) {

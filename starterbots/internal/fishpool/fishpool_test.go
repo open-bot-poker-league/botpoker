@@ -16,6 +16,7 @@ import (
 	"github.com/open-bot-poker-league/botpoker/internal/fingerprint"
 	"github.com/open-bot-poker-league/botpoker/internal/sessiondb"
 	"github.com/open-bot-poker-league/botpoker/internal/state"
+	"github.com/open-bot-poker-league/botpoker/internal/testsqlite"
 )
 
 func TestFromDirAndPick(t *testing.T) {
@@ -136,5 +137,64 @@ func TestFromServerClaimsHomeOnlyForDownloads(t *testing.T) {
 	}
 	if left, err := os.ReadDir(filepath.Dir(dir)); err != nil || len(left) != 2 {
 		t.Fatalf("expected only the original bot and live work: %v, %v", left, err)
+	}
+}
+
+// A download holds the home folder to its last byte, wherever in the list the
+// missing bot is: one that is here already after it doesn't make the set whole.
+func TestFromServerHoldsHomeWhileItDownloads(t *testing.T) {
+	home := t.TempDir()
+	src := t.TempDir()
+	var entries []client.Entry
+	files := map[string]string{}
+	for _, name := range []string{"Away", "Here"} {
+		p := filepath.Join(src, name)
+		if err := os.WriteFile(p, []byte(name), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		print, err := fingerprint.Dir(p, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		entries = append(entries, client.Entry{Name: name, Version: "1", Fingerprint: print.Hex, WasmBytes: int64(len(name)), Beginner: true})
+		files["/v1/bots/"+print.Hex+"/wasm"] = name
+		files["/v1/bots/"+print.Hex+"/data.tar"] = string(make([]byte, 1024)) // an empty tar
+	}
+	var asked []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/pool" {
+			_ = json.NewEncoder(w).Encode(entries)
+			return
+		}
+		asked = append(asked, r.URL.Path)
+		if !testsqlite.Locked(t, home) {
+			t.Errorf("%s: another command could take the home folder", r.URL.Path)
+		}
+		_, _ = w.Write([]byte(files[r.URL.Path]))
+	}))
+	defer server.Close()
+	getenv := func(key string) string {
+		if key == state.HomeEnv {
+			return home
+		}
+		return ""
+	}
+	for i, names := range [][]string{{"Here"}, {"Away", "Here"}} {
+		asked = nil
+		fish, err := FromServer(t.Context(), server.URL, names, getenv)
+		if err != nil || len(fish) != len(names) {
+			t.Fatalf("%v: %+v, %v", names, fish, err)
+		}
+		for j, f := range fish {
+			if b, err := os.ReadFile(f.Wasm); err != nil || string(b) != names[j] {
+				t.Errorf("%v: %s holds %q, %v", names, names[j], b, err)
+			}
+		}
+		if want := "/v1/bots/" + entries[1-i].Fingerprint + "/"; len(asked) != 2 || !strings.HasPrefix(asked[0], want) || !strings.HasPrefix(asked[1], want) {
+			t.Errorf("%v: asked for %v, not only the missing bot's files", names, asked)
+		}
+	}
+	if testsqlite.Locked(t, home) {
+		t.Error("the home folder isn't given back")
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -18,6 +19,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/open-bot-poker-league/botpoker/internal/arena"
 	"github.com/open-bot-poker-league/botpoker/internal/client"
 	"github.com/open-bot-poker-league/botpoker/internal/compilechild"
 	"github.com/open-bot-poker-league/botpoker/internal/config"
@@ -25,6 +27,7 @@ import (
 	"github.com/open-bot-poker-league/botpoker/internal/limits"
 	"github.com/open-bot-poker-league/botpoker/internal/play"
 	"github.com/open-bot-poker-league/botpoker/internal/report"
+	"github.com/open-bot-poker-league/botpoker/internal/session"
 	"github.com/open-bot-poker-league/botpoker/internal/sqlitefile"
 	"github.com/open-bot-poker-league/botpoker/internal/state"
 	"github.com/open-bot-poker-league/botpoker/internal/testtier"
@@ -492,6 +495,72 @@ func TestTableSeatsOneDrawnBotPerCoach(t *testing.T) {
 	}
 }
 
+// A pool bot that this computer has no memory to compile is skipped, and another
+// drawn. It isn't told as one that doesn't load. If too few are left because of
+// it, the coach is told what to do: exit 4. Any other trouble of this computer's
+// with a bot still ends the run.
+func TestTableSkipsAPoolBotThereIsNoMemoryToCompile(t *testing.T) {
+	// Not parallel: it changes how every test compiles.
+	s, mine, home, env := leagueOf(t, must(smallBot()))
+	junk := s.junkBots(t, 1)[0] // its bytes stand for a module that there is no memory for
+	var fails error = &compilechild.NoRoom{Memory: 2 << 30}
+	compileHere()
+	t.Cleanup(compileHere)
+	session.CompileWith(func(_ context.Context, wasm []byte) (*arena.Program, error) {
+		if string(wasm) == "not a module" {
+			return nil, &fs.PathError{Op: "compile", Path: "this program", Err: fails}
+		}
+		return arena.Compile(wasm)
+	})
+	const why = "this computer doesn't have the 2 GiB of free memory that compiling it may take. The bot isn't blamed"
+	args := []string{"table", mine.wasm, "--data", mine.data, "--hands", "10", "--seed", fmt.Sprint(s.offering(mine, junk))}
+	code, out, errw := env.botpoker(args...)
+	if code != exitOK || !strings.Contains(out, `"junk1" 1.0.0 by OBPL Team (`+junk.entry.Fingerprint[:12]+"): "+why+"\n") || !strings.Contains(out, ": skipped: "+why+"\n") || strings.Contains(out+errw, "not load") {
+		t.Errorf("exit %d: %s%s", code, out, errw)
+	}
+	code, out, errw = env.botpoker(append(args, "--json")...)
+	var r report.Results
+	if err := json.Unmarshal([]byte(out), &r); err != nil || code != exitOK || len(r.Skipped) != 1 || r.Skipped[0].Reason != why || !r.Skipped[0].ThisComputer {
+		t.Errorf("exit %d, %v, skipped %+v: %s", code, err, r.Skipped, errw)
+	}
+
+	fails = errors.New("too many open files")
+	if code, _, errw := env.botpoker(args...); code != exitLocal || !strings.Contains(errw, "too many open files") {
+		t.Errorf("out of files: exit %d: %s", code, errw)
+	}
+
+	fails = &compilechild.NoRoom{Memory: 2 << 30}
+	s.mu.Lock()
+	for fp := range s.bots { // leave the coach's bot, this one and three others
+		if fp != mine.entry.Fingerprint && fp != junk.entry.Fingerprint && len(s.bots) > 5 {
+			delete(s.bots, fp)
+		}
+	}
+	s.mu.Unlock()
+	s.junkBots(t, 3)
+	const few = "this table needs 5 defenders, and only 3 could be seated: this computer doesn't have the 2 GiB of free memory that compiling others may take. Nothing was played or uploaded."
+	const then = " Close other programs, then run table again"
+	if code, _, errw := env.botpoker(args...); code != exitLocal || !strings.Contains(errw, few+then) {
+		t.Errorf("too few: exit %d: %s", code, errw)
+	}
+
+	// The disk has too little room for some as well.
+	s.mu.Lock()
+	for fp, b := range s.bots {
+		if b.entry.WasmBytes > 100 && fp != mine.entry.Fingerprint {
+			b.entry.DataBytes += 100 << 20
+			s.bots[fp] = b
+		}
+	}
+	s.mu.Unlock()
+	os.RemoveAll(filepath.Join(home, "bots"))
+	freeDisk.Store(home, 100<<20)
+	code, _, errw = env.botpoker(args...)
+	if code != exitLocal || !strings.Contains(errw, strings.Replace(few, "only 3", "only 0", 1)+" Free some disk space too: there was too little for some of them."+then) {
+		t.Errorf("the disk too: exit %d: %s", code, errw)
+	}
+}
+
 // A pool bot that takes longer than the time limit to compile is
 // skipped, the limit named and the compile stopped there, and the table
 // plays without it; it is not called broken.
@@ -707,21 +776,25 @@ func TestTableRefusesAThinCoachPool(t *testing.T) {
 // offering is a seed whose draw, for mine, offers b before the table is
 // full.
 func (s *leagueServer) offering(mine, b leagueBot) uint64 {
+	for seed := uint64(1); ; seed++ {
+		if slices.Contains(s.offers(mine, seed), b.entry.Fingerprint) {
+			return seed
+		}
+	}
+}
+
+// offers is which bots a table of mine's with seed is offered, in turn, if it
+// takes each.
+func (s *leagueServer) offers(mine leagueBot, seed uint64) (fps []string) {
 	var pool []client.Entry
 	for _, b := range s.bots {
 		pool = append(pool, b.entry)
 	}
-	seed := uint64(0)
-	for s := uint64(1); seed == 0; s++ {
-		pickDefenders(context.Background(), pool, leaveFor(pool, mine.entry), limits.TableDefenders, s, "this table", func(e client.Entry) (string, error) {
-			if e.Fingerprint == b.entry.Fingerprint {
-				seed = s
-				return "offered", nil
-			}
-			return "", nil
-		})
-	}
-	return seed
+	pickDefenders(context.Background(), pool, leaveFor(pool, mine.entry), limits.TableDefenders, seed, "this table", func(e client.Entry) (string, error) {
+		fps = append(fps, e.Fingerprint)
+		return "", nil
+	})
+	return fps
 }
 
 // The seed chooses chairs by argument position, not by bot identity. Check

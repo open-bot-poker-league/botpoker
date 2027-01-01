@@ -1,7 +1,7 @@
 // Command sturgeon is Sturgeon, the blueprint bot (package cfr6), as a
 // wasm bot. Its blueprint is its data file: the data folder holds cfr6.bp.
 //
-//	GOOS=wasip1 GOARCH=wasm go build -trimpath -buildmode=c-shared -o sturgeon.wasm ./starterbots/sturgeon
+//	GOOS=wasip1 GOARCH=wasm go build -trimpath -buildvcs=false -buildmode=c-shared -o sturgeon.wasm ./starterbots/sturgeon
 //
 // Natively, `go run ./starterbots/sturgeon FILE` checks a blueprint file.
 package main

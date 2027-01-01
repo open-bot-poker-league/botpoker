@@ -978,6 +978,10 @@ func TestADeathBeforeTheBotIsAskedIsLost(t *testing.T) {
 		"crashed": func(h *helper) { h.cmd.Process.Signal(syscall.SIGSEGV) },
 		"killed":  func(h *helper) { h.cmd.Process.Kill() },
 		"hung":    func(*helper) {},
+		"refused memory": func(h *helper) {
+			h.stderr.Write([]byte("fatal error: runtime: cannot allocate memory\n"))
+			h.cmd.Process.Signal(syscall.SIGSEGV)
+		},
 	} {
 		var hs Helpers
 		defer hs.Close()
@@ -994,6 +998,8 @@ func TestADeathBeforeTheBotIsAskedIsLost(t *testing.T) {
 		b.SetDecisionTimeout(time.Second)
 		if b.Act(state(2)); b.Fault() == nil || b.Fault().Kind != arena.FaultLost || !b.Fault().Unasked {
 			t.Errorf("%s with the call unread: %v", name, b.Fault())
+		} else if b.Fault().NoMemory != (name == "refused memory") {
+			t.Errorf("%s with the call unread: no memory %t", name, b.Fault().NoMemory)
 		}
 	}
 
@@ -1135,6 +1141,17 @@ func TestACrashWhileACrashIsTold(t *testing.T) {
 	}
 }
 
+// A helper that had no memory to load the bot ended so, and is botpoker's own
+// failure as any other that gave up is.
+func TestAHelperWithNoMemoryToLoadTheBot(t *testing.T) {
+	t.Parallel()
+	for text, want := range map[string]string{"bothelper: " + arena.ErrNoMemory.Error(): unfed, "bothelper: odd": "the process running it failed"} {
+		if cause, how := endedCode(exitProtocol, text); cause != (arena.Cause{Kind: arena.FaultHost}) || how != want {
+			t.Errorf("%q: %+v, %q", text, cause, how)
+		}
+	}
+}
+
 // How a helper that crashed ended, by what the runtimes say.
 func TestHowACrashIsTold(t *testing.T) {
 	t.Parallel()
@@ -1149,8 +1166,9 @@ func TestHowACrashIsTold(t *testing.T) {
 		"runtime/cgo: pthread_create failed: Resource temporarily unavailable\nSIGABRT: abort":       {Kind: arena.FaultLost},
 		"runtime: failed to create new OS thread (have 5 already; errno=11)\nfatal error: newosproc": {Kind: arena.FaultLost},
 		"memory allocation of 65536 bytes failed\nSIGABRT: abort":                                    {Kind: arena.FaultLost},
-		"fatal error: runtime: out of memory":                                                        {Kind: arena.FaultLost},
-		"":                                                                                           {Kind: arena.FaultLost},
+		"thread '<unnamed>' (7) panicked at signals.rs:562:14:\nmprotect to configure memory for sigaltstack failed: Os { code: 12, kind: OutOfMemory, message: \"Cannot allocate memory\" }\nSIGABRT: abort": {Kind: arena.FaultLost},
+		"fatal error: runtime: out of memory": {Kind: arena.FaultLost},
+		"":                                    {Kind: arena.FaultLost},
 		// One crash, then another as it was told.
 		"fatal error: all goroutines are asleep\n\ngoroutine 1:\nSIGSEGV: segmentation violation\nPC=0x0":                               {Kind: arena.FaultCrash, Code: goFatal},
 		"fatal error: odd\n\ngoroutine 1:\nfatal error: unexpected signal during runtime execution\n[signal SIGSEGV: x code=0x1]":       {Kind: arena.FaultCrash, Code: goFatal},

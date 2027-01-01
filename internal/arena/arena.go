@@ -5,10 +5,13 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"regexp"
+	goruntime "runtime"
 	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"github.com/open-bot-poker-league/botpoker/internal/wasmshape"
@@ -178,15 +181,35 @@ func CheckShape(wasm []byte) error {
 // CompileSerialized is Compile's work for a process that compiles a
 // module for another (package compilechild): the module checked and
 // compiled, as bytes Deserialize takes back in a process with this
-// build of the arena.
+// build of the arena. Its error is ErrNoMemory (errors.Is) if the system
+// refused it memory.
 func CompileSerialized(wasm []byte) ([]byte, error) {
 	m, err := compile(wasm)
 	if err != nil {
 		return nil, err
 	}
 	defer m.Close()
-	return m.Serialize()
+	b, err := serialize(m)
+	if refusedCompile(err) {
+		return nil, fmt.Errorf("arena: compiling the module: %w", ErrNoMemory)
+	}
+	return b, err
 }
+
+// refusedCompile is whether err, the compiler's, is the system refusing it
+// memory. That ends the text then; before the end, a text may quote the module.
+func refusedCompile(err error) bool {
+	if err == nil {
+		return false
+	}
+	text := strings.TrimSpace(err.Error())
+	last := text[max(0, strings.LastIndexByte(text, '(')):]
+	return strings.IndexByte(last, ')') == len(last)-1 && noMemory(errors.New(last)) || compilerStarved.MatchString(text)
+}
+
+// compilerStarved is how the compiler says it where it has no error of the
+// system's.
+var compilerStarved = regexp.MustCompile(`(^|\n|: )out of memory \(failed to allocate \d+ bytes\)$`)
 
 // Deserialize is the program of wasm from what CompileSerialized made of
 // it. b must come from CompileSerialized in this build, and is trusted:
@@ -216,6 +239,58 @@ func (p *Program) CodeBytes() (uint64, error) {
 	return uint64(p.code.Load()), nil
 }
 
+// ErrNoMemory is a compiled module that this computer has no memory to load.
+var ErrNoMemory = errors.New("this computer has too little free memory to load the compiled bot")
+
+// notLoaded is err, the runtime's, of a compiled module that would not load:
+// ErrNoMemory if that is the system refusing it memory.
+func notLoaded(err error) error {
+	if noMemory(err) {
+		return ErrNoMemory
+	}
+	return fmt.Errorf("arena: the compiled module would not load: %w", err)
+}
+
+// NoProcess is this computer refusing to start a process, for want of memory, a
+// process or a thread. Err is the system's error.
+type NoProcess struct{ Err error }
+
+func (e *NoProcess) Error() string { return e.Err.Error() }
+func (e *NoProcess) Unwrap() error { return e.Err }
+
+// StartError is err, from the start of a process, as a *NoProcess if it is one.
+// It goes by the error itself, never by its text. Only the start knows: the
+// same error of a file, say, is no want of memory.
+func StartError(err error) error {
+	if errors.Is(err, syscall.EAGAIN) || slices.ContainsFunc(memoryCodes(), func(n int) bool { return errors.Is(err, syscall.Errno(n)) }) {
+		return &NoProcess{err}
+	}
+	return err
+}
+
+// Refused is whether err is this computer refusing memory for a bot
+// (ErrNoMemory), or a process for one (NoProcess).
+func Refused(err error) bool {
+	return errors.Is(err, ErrNoMemory) || errors.As(err, new(*NoProcess))
+}
+
+// noMemory is whether err, the runtime's, is the system refusing it memory. Such
+// an error has only a text.
+func noMemory(err error) bool {
+	return slices.ContainsFunc(memoryCodes(), func(n int) bool { return strings.Contains(err.Error(), fmt.Sprintf("%s%d)", systemError, n)) })
+}
+
+// memoryCodes are the system's error numbers for memory it refuses.
+func memoryCodes() []int {
+	if goruntime.GOOS == "windows" {
+		return []int{8, 14, 1455} // not enough memory, out of memory, paging file too small
+	}
+	return []int{12} // ENOMEM
+}
+
+// deserialize is the runtime's; a test sets another.
+var deserialize = wasmtime.NewModuleDeserialize
+
 // DeserializeAs is Deserialize for a process that was given the compiled
 // module and the module's sha256, but not the module.
 func DeserializeAs(sha string, b []byte) (*Program, error) {
@@ -223,9 +298,9 @@ func DeserializeAs(sha string, b []byte) (*Program, error) {
 	if err != nil {
 		return nil, err
 	}
-	m, err := wasmtime.NewModuleDeserialize(rt.engine, b)
+	m, err := deserialize(rt.engine, b)
 	if err != nil {
-		return nil, fmt.Errorf("arena: the compiled module would not load: %w", err)
+		return nil, notLoaded(err)
 	}
 	if err := checkModule(m); err != nil {
 		return nil, err
@@ -239,6 +314,12 @@ func DeserializeAs(sha string, b []byte) (*Program, error) {
 // memory: its structs and arrays, a host's references, or an exception to throw.
 var errCollected = errors.New("arena: the module uses garbage-collected memory, external references (externref) or WebAssembly exceptions, which a bot may not use: its linear memory is the only one a table counts. Build it without them")
 
+// newModule and serialize are the runtime's; a test sets others.
+var (
+	newModule = wasmtime.NewModule
+	serialize = (*wasmtime.Module).Serialize
+)
+
 // compile is wasm checked (CheckShape, checkModule) and compiled.
 func compile(wasm []byte) (*wasmtime.Module, error) {
 	rt, err := shared()
@@ -251,9 +332,12 @@ func compile(wasm []byte) (*wasmtime.Module, error) {
 	if err := checkTags(wasm); err != nil {
 		return nil, err
 	}
-	m, err := wasmtime.NewModule(rt.engine, wasm)
+	m, err := newModule(rt.engine, wasm)
 	if err != nil && strings.Contains(strings.ToLower(err.Error()), "gc types") {
 		return nil, errCollected
+	}
+	if refusedCompile(err) {
+		return nil, fmt.Errorf("arena: compiling the module: %w", ErrNoMemory)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("arena: not a valid WebAssembly module: %s", lines(err.Error())) // it may name the module's functions

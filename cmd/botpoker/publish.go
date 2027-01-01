@@ -54,7 +54,7 @@ type published struct {
 	PublishedAt    *time.Time      `json:"shared_at,omitempty"`
 	WasmBytes      int64           `json:"wasm_bytes,omitempty"`
 	DataBytes      int64           `json:"data_bytes,omitempty"`
-	MemoryPeak     int64           `json:"memory_peak,omitempty"` // the most memory it held in the check; absent if it stopped there
+	MemoryPeak     int64           `json:"memory_peak,omitempty"` // the most memory it held in the check; absent if that isn't known
 	Server         string          `json:"server,omitempty"`
 	Error          string          `json:"error,omitempty"`
 	Existing       *client.Entry   `json:"existing,omitempty"`        // the earlier publish, when this one is refused as a repeat
@@ -158,6 +158,9 @@ func publish(getenv func(string) string, args []string, stdout, stderr io.Writer
 	print, peak, warnings, problem, err := check(ctx, wasm, *data, log)
 	if errors.Is(err, context.Canceled) {
 		return finish(exitInterrupted, interrupted)
+	}
+	if errors.As(err, new(*session.NoMemory)) {
+		return finish(exitLocal, fmt.Errorf("not published: %w. Nothing was uploaded. Close other programs and publish again, or publish from a computer with more memory", err))
 	}
 	if err != nil {
 		// A check that failed may be for want of a file too, but not one of the coach's.
@@ -384,7 +387,7 @@ func check(ctx context.Context, wasm, data string, log io.Writer) (print fingerp
 	if m.Stops > 0 {
 		warnings = append(warnings, stopWarning(m))
 	}
-	if m.Peak > 0 {
+	if m.Peak > 0 && m.Stops == 0 {
 		fmt.Fprintf(log, "  played them, using at most %s of memory\n", size(int64(m.Peak)))
 	}
 	var h health.Health
@@ -396,8 +399,8 @@ func check(ctx context.Context, wasm, data string, log io.Writer) (print fingerp
 }
 
 // stopWarning is the warning for a bot that stopped in the check: how it
-// first stopped, with what that kind of stop means (health.Note), and what a
-// time limit means if only a later stop was one.
+// first stopped, with what that kind of stop means (health.Note), what a
+// time limit means if only a later stop was one, and what came of its memory.
 func stopWarning(m session.Measurement) string {
 	warning := "it stopped in the check " + botlabel.Escape(oneLine(m.FirstStop))
 	if m.Stops > 1 {
@@ -408,6 +411,15 @@ func stopWarning(m session.Measurement) string {
 	}
 	if m.TimedOut && m.Stopped != arena.FaultDeadline {
 		warning += ". It ran out of time in the check too. " + health.Note(string(arena.FaultDeadline))
+	}
+	warning = strings.TrimSuffix(warning, ".")
+	switch {
+	case m.Short && session.MemoryMayBeWhy(m.Stopped):
+		warning += ". This computer was short of memory too, which may be why. Close other programs and publish again before you use --anyway"
+	case m.Short:
+		warning += ". This computer was short of memory too, so the bot's memory wasn't measured. Close other programs and publish again before you use --anyway"
+	case m.Peak > 0:
+		warning += fmt.Sprintf(". With --anyway, its memory limit in a League Session comes from the most it used in the check, %s. If it would have used more later, that may be too little", size(int64(m.Peak)))
 	}
 	return warning
 }

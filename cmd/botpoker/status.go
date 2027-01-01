@@ -32,7 +32,8 @@ type standing struct {
 	CantPlay string `json:"cant_play,omitempty"` // why this computer can't play the tables left
 	Playing  bool   `json:"playing,omitempty"`   // a botpoker plays it here now
 
-	canPlay []int
+	canPlay  []int
+	cantPlay string // CantPlay as people read it
 }
 
 // ended is a session that has closed.
@@ -82,7 +83,7 @@ func (s *sessionRun) standing(v view) *standing {
 		at = states(*v.here)
 		st.Unsent, st.Left, st.SetAside = []int{}, []int{}, []int{}
 	}
-	why := ""
+	var lost []lostTable
 	for _, t := range o.Tables {
 		switch {
 		case t.Status == "returned":
@@ -92,15 +93,59 @@ func (s *sessionRun) standing(v view) *standing {
 			st.Unsent = append(st.Unsent, t.N)
 		case at[t.N].State == sessiondb.SetAside:
 			st.SetAside = append(st.SetAside, t.N)
-			why += fmt.Sprintf("Table %d can't be finished: %s\n", t.N, strings.TrimSuffix(at[t.N].Why, "."))
+			lost = append(lost, lostTable{t.N, strings.TrimSuffix(at[t.N].Why, ".")})
 		default:
 			st.Left = append(st.Left, t.N)
 		}
 	}
 	if st.CantPlay = s.cantPlay(v); st.CantPlay == "" {
-		st.canPlay, st.CantPlay = st.Left, strings.TrimSpace(why)
+		st.canPlay = st.Left
+		var each []string
+		for _, t := range lost {
+			each = append(each, cantFinish(t.why, t.n))
+		}
+		st.CantPlay, st.cantPlay = strings.Join(each, "\n"), cantFinishAny(lost)
+	} else {
+		st.cantPlay = st.CantPlay
 	}
 	return st
+}
+
+// lostTable is a table that was set aside, and why.
+type lostTable struct {
+	n   int
+	why string
+}
+
+// cantFinish says why table n can't be finished.
+func cantFinish(why string, n int) string {
+	return fmt.Sprintf("Table %d can't be finished: %s", n, why)
+}
+
+// cantFinishAny is what a coach reads of them all: tables with the same
+// reason on one line, and what to do, once, if this computer is known to have
+// been short of memory.
+func cantFinishAny(lost []lostTable) string {
+	var whys, lines []string
+	by, short := map[string][]int{}, false
+	for _, t := range lost {
+		if by[t.why] == nil {
+			whys = append(whys, t.why)
+		}
+		by[t.why] = append(by[t.why], t.n)
+		short = short || play.NoneToSpare(t.why)
+	}
+	for _, why := range whys {
+		if ns := by[why]; len(ns) > 1 {
+			lines = append(lines, fmt.Sprintf("T%s can't be finished, each for this reason: %s", theTables(ns)[1:], why))
+		} else {
+			lines = append(lines, cantFinish(why, ns[0]))
+		}
+	}
+	if short {
+		lines = append(lines, "Close other programs before you play more.")
+	}
+	return strings.Join(lines, "\n")
 }
 
 // cantPlay is why this computer can play no table of v's open session, whatever
@@ -178,8 +223,8 @@ func (s *sessionRun) show(ctx context.Context, v view) (st *standing, last *ende
 	} else {
 		say("Its time ran out %s ago.", span(-left))
 	}
-	if st.CantPlay != "" {
-		say("%s", st.CantPlay)
+	if st.cantPlay != "" {
+		say("%s", st.cantPlay)
 	}
 	if s.account == "" || v.unopened() { // what the others would do isn't known
 		say("\nLook again:  %s", s.typed("status"))

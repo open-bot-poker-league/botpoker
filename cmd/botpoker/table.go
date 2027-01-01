@@ -136,6 +136,7 @@ func table(getenv func(string) string, args []string, stdout, stderr io.Writer, 
 	}
 	seats := append([]play.Seat(nil), yours...)
 	var skipped []report.Skip
+	hereOnly := false
 	var from string // the server the pool bots came from
 	if need := play.Seats - len(yours); need > 0 {
 		base := cfg.ServerURL(*server, getenv)
@@ -154,7 +155,7 @@ func table(getenv func(string) string, args []string, stdout, stderr io.Writer, 
 		}
 		var drawn []play.Seat
 		var drawCode int
-		drawn, skipped, drawCode, err = fill(ctx, c, base, st, log, pool, leave, need, *seed, "this table", "table")
+		drawn, skipped, hereOnly, drawCode, err = fill(ctx, c, base, st, log, pool, leave, need, *seed, "this table", "table")
 		if err != nil {
 			return fail(drawCode, err)
 		}
@@ -194,7 +195,7 @@ func table(getenv func(string) string, args []string, stdout, stderr io.Writer, 
 
 	r := report.Results{Kind: state.Table, StartedAt: started, Elapsed: time.Since(started).Seconds(), Server: from,
 		Challenger: yours[0].Fingerprint, Wasm: yours[0].WasmPath, Data: yours[0].DataDir, Seed: res.Seed, Hands: res.Hands,
-		Stopped: res.Stopped, DBPath: run.DB, ResultsPath: run.Results, LogPath: run.Log, Skipped: skipped}
+		Stopped: res.Stopped, DBPath: run.DB, ResultsPath: run.Results, LogPath: run.Log, Skipped: skipped, HereOnly: hereOnly}
 	for _, s := range yours {
 		r.Local = append(r.Local, s.Fingerprint)
 	}

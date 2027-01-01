@@ -2,6 +2,7 @@ package bothelper
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/open-bot-poker-league/botpoker/internal/arena"
 )
@@ -9,6 +10,9 @@ import (
 // endedCode is how a helper that exited, with code, ended; text is what it
 // wrote to standard error.
 func endedCode(code int, text string) (arena.Cause, string) {
+	if code == exitProtocol && strings.Contains(text, arena.ErrNoMemory.Error()) {
+		return arena.Cause{Kind: arena.FaultHost}, unfed
+	}
 	if code == exitProtocol {
 		return arena.Cause{Kind: arena.FaultHost}, "the process running it failed"
 	}

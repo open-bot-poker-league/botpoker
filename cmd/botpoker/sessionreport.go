@@ -50,7 +50,7 @@ var tableStates = map[sessiondb.State]struct {
 	sessiondb.Other:    {report.OtherResult, "the league has another result for it"},
 	sessiondb.Missing:  {report.Missing, "the session closed without it"},
 	sessiondb.SetAside: {report.SetAside, "it can't be finished: "},
-	sessiondb.ToPlay:   {report.Waiting, "it is still to play"},
+	sessiondb.ToPlay:   {report.Waiting, "still to play"},
 }
 
 // sessionReport is the report of a session, each finished table counted from its
@@ -113,13 +113,19 @@ func (s *sessionRun) sessionReport(file string, sess client.Session, over bool) 
 			}
 		}
 		is := tableStates[st.State]
+		if st.State == sessiondb.Missing && st.Why != "" { // it was set aside before
+			is.why += ": "
+		}
 		rt := report.Table{Table: t.N, Bots: t.Seats, Seed: t.Seed, State: is.state, Uploaded: is.state == report.Sent, NotUploaded: is.why + st.Why}
 		if why := s.why[t.N]; !over && why != "" && (!s.uncertain[t.N] || st.State == sessiondb.Finished) {
 			rt.NotUploaded = why
 		}
 		if x.Upload == nil {
 			tables[i] = &tally.Table{N: t.N, Bots: t.Seats}
-			rt.Saved = x.Hands
+			rt.Saved = x.Hands // resume goes on after these
+			if left := t.Hands - x.Hands; is.state == report.Waiting && rt.NotUploaded == is.why && x.Hands > 0 && left > 0 {
+				rt.NotUploaded = fmt.Sprintf("%d still to play", left)
+			}
 			if is.state == report.Sent || is.state == report.OtherResult {
 				rt.NotScored = "its result isn't on this computer"
 			}

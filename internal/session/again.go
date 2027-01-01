@@ -66,7 +66,7 @@ type Undecided struct {
 	Entry int          // the entry it stopped as (0 for a load)
 	Fault *arena.Fault // how it stopped
 	Why   string       // "" if Err alone says it
-	Err   error        // why it couldn't be started again, if it was refused that (Tries)
+	Err   error        // why it couldn't be started again, by Tries or this computer
 }
 
 func (u *Undecided) Error() string {
@@ -129,6 +129,11 @@ type Tries struct {
 	// the stop has come again or was a timeout, and before it is saved: its
 	// error is why that isn't the bot's doing, and ends the table.
 	LoadStop func(e int, f *arena.Fault) error
+
+	// NoMemory is whether, at any time so far, a bot stopped or couldn't be
+	// started again as this computer had too little memory for it. A log
+	// doesn't keep it, so it says nothing of an earlier run.
+	NoMemory bool
 
 	again     int // tries used after the first
 	judged    map[int]bool
@@ -265,6 +270,7 @@ func counts(f *arena.Fault) bool {
 // at is given up (again).
 func decide(ctx context.Context, first stop, memory uint64, tries *Tries, restart func(own bool) error, try func() (p Repeater, ok bool, err error)) error {
 	last, why := first, ""
+	tries.NoMemory = tries.NoMemory || first.fault.NoMemory
 	replay := tries.replaying()
 	if replay && late(first.fault) {
 		return &Undecided{Fault: first.fault, Why: slowReplay}
@@ -302,6 +308,7 @@ func decide(ctx context.Context, first stop, memory uint64, tries *Tries, restar
 		p, ok, err := try()
 		<-atOnce
 		if err != nil {
+			tries.NoMemory = tries.NoMemory || arena.Refused(err)
 			return err
 		}
 		if ok && (p.Fault() == nil || late(p.Fault()) && !replay) {
@@ -309,6 +316,7 @@ func decide(ctx context.Context, first stop, memory uint64, tries *Tries, restar
 		}
 		spare := p.Spare() && room
 		now := stop{p.Fault(), p.Answered()}
+		tries.NoMemory = tries.NoMemory || !spare || now.fault != nil && now.fault.NoMemory
 		counted = replay || !ok || now.fault.Unasked
 		if ok && spare && now.same(last) {
 			return nil
@@ -347,6 +355,7 @@ func decide(ctx context.Context, first stop, memory uint64, tries *Tries, restar
 func Settle[P Repeater](ctx context.Context, tries *Tries, e int, start func(again bool) (P, error)) (P, error) {
 	p, err := start(false)
 	if err != nil {
+		tries.NoMemory = tries.NoMemory || arena.Refused(err)
 		return p, err
 	}
 	if p.Fault() == nil || late(p.Fault()) && !tries.replaying() {
@@ -435,6 +444,7 @@ func (t *table) again(seat int, a sdk.Action) (sdk.Action, error) {
 		}
 		t.entry(seat).Player = p
 		if p.Fault() == nil && !p.Spare() {
+			t.cfg.Tries.NoMemory = true
 			return p, false, nil // it would prove nothing
 		}
 		b, r, ok, err = t.catchUp(e, p)

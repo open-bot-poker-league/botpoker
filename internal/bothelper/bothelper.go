@@ -491,6 +491,9 @@ type helper struct {
 	done  chan struct{} // closed after that, once gone has returned
 }
 
+// startProcess starts a helper's process; a test sets another.
+var startProcess = (*exec.Cmd).Start
+
 // start is a new helper for m. gone is called once it is dead. It doesn't
 // wait for the helper to take the module: one that never does is stopped by
 // the watchdog, in the load that waits for it.
@@ -513,14 +516,14 @@ func start(m *session.Module, gone func(*helper)) (*helper, error) {
 	h.cmd.Stderr = &h.stderr
 	h.cmd.WaitDelay = time.Second
 	if h.in, err = h.cmd.StdinPipe(); err != nil {
-		return nil, err
+		return nil, arena.StartError(err)
 	}
 	o, err := h.cmd.StdoutPipe()
 	if err != nil {
-		return nil, err
+		return nil, arena.StartError(err)
 	}
-	if err := h.cmd.Start(); err != nil {
-		return nil, err
+	if err := startProcess(h.cmd); err != nil {
+		return nil, arena.StartError(err)
 	}
 	tie(h.cmd.Process)
 	go h.read(o)
@@ -704,6 +707,7 @@ func (b *Bot) call(op byte, p []byte, limit time.Duration, hand int) ([]byte, bo
 	} else {
 		b.stop(h.cause, hand, h.how)
 		b.last.Report.Fault.Unasked = !b.begun.Load()
+		b.last.Report.Fault.NoMemory = h.how == unfed
 	}
 	return nil, false
 }
@@ -716,6 +720,7 @@ func (b *Bot) lost(hand int) {
 		b.stop(b.h.cause, hand, b.h.how)
 	}
 	b.last.Report.Fault.Unasked = true
+	b.last.Report.Fault.NoMemory = b.h.how == unfed
 }
 
 // ask is a load or a decision: a call answered with a status.

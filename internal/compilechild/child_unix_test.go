@@ -10,11 +10,15 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/open-bot-poker-league/botpoker/internal/limits"
+	"github.com/open-bot-poker-league/botpoker/internal/testtier"
 )
 
 // fakeChild makes the child a shell script, for what the parent does with
@@ -241,5 +245,106 @@ func TestWhoseAChildsEndIs(t *testing.T) {
 		if err == nil || errors.As(err, &pe) != local {
 			t.Errorf("%s: this computer's %v, want %v: %v", script, !local, local, err)
 		}
+	}
+}
+
+// A child that says it got no memory or no thread says nothing about the
+// module if this computer hasn't the memory a compile may use. If it has, the
+// child came to its own limit, or can't be told from one that did: that stays
+// the module's, as does any end that says neither.
+func TestACompileThisComputerHasNoRoomFor(t *testing.T) {
+	// Not parallel: it changes spare.
+	defer func(was func(uint64) bool) { spare = was }(spare)
+	for _, room := range []bool{true, false} {
+		spare = func(uint64) bool { return room }
+		fakeChild(t, "cat >/dev/null; exit "+strconv.Itoa(starved))
+		_, err := Compile(t.Context(), []byte("\x00asm\x01\x00\x00\x00"))
+		if err == nil || errors.As(err, new(*fs.PathError)) == room || strings.Contains(err.Error(), "needed more than 2 GiB of memory") != room {
+			t.Errorf("starved, room %t: %v", room, err)
+		}
+	}
+	for _, code := range []int{2, 4, 5} { // Go's runtime ends a program with these, for any reason
+		for _, room := range []bool{true, false} {
+			spare = func(uint64) bool { return room }
+			fakeChild(t, "cat >/dev/null; exit "+strconv.Itoa(code))
+			_, err := Compile(t.Context(), []byte("\x00asm\x01\x00\x00\x00"))
+			if err == nil || !strings.Contains(err.Error(), "the compile stopped after ") {
+				t.Errorf("exit %d, room %t: %v", code, room, err)
+			}
+		}
+	}
+	for says, lacks := range map[string]bool{
+		"memory allocation of 9 bytes failed":                                      true,
+		"fatal error: runtime: out of memory":                                      true,
+		"fatal error: runtime: cannot allocate memory":                             true,
+		"runtime/cgo: pthread_create failed: Resource temporarily unavailable":     true,
+		"runtime: failed to create new OS thread (have 5 already; errno=11)":       true,
+		"The global thread pool has not been initialized.: ThreadPoolBuildError {": true,
+		"panic: oh": false,
+	} {
+		for _, room := range []bool{true, false} {
+			asked := uint64(0)
+			spare = func(n uint64) bool { asked = n; return room }
+			fakeChild(t, "cat >/dev/null; echo '"+says+"' >&2; echo more >&2; exit 2")
+			_, err := Compile(t.Context(), []byte("\x00asm\x01\x00\x00\x00"))
+			want := lacks && !room
+			if err == nil || errors.As(err, new(*fs.PathError)) != want || strings.Contains(err.Error(), "the 2 GiB of free memory that it may use. No bot is to blame") != want {
+				t.Errorf("%s, room %t: %v", says, room, err)
+			}
+			if lacks && asked != Default.Memory {
+				t.Errorf("%s: asked for %d bytes", says, asked)
+			}
+		}
+	}
+}
+
+// On Linux, a real child short of memory, wherever that stops it: what it says
+// is known for that, so without room on this computer the module isn't blamed.
+// There is one exception: now and then a child short of memory crashes with
+// SIGSEGV, in Go's garbage collector, and says nothing of memory. That can't be
+// told from a crash over the module, and stays the module's.
+func TestARealChildWithoutRoom(t *testing.T) {
+	testtier.Push(t)
+	if runtime.GOOS != "linux" || raceBuilt { // see TestACostlyModuleIsStoppedAtItsMemory
+		t.Skip("needs the memory limit, and a child without -race")
+	}
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The child runs as it always does, but what it says is kept too.
+	said := filepath.Join(t.TempDir(), "said")
+	fakeChild(t, fmt.Sprintf("'%s' 2>'%s'; rc=$?; cat '%[2]s' >&2; [ $rc -gt 128 ] && kill -$((rc-128)) $$; exit $rc", self, said))
+	defer func(was func(uint64) bool) { spare = was }(spare)
+	room := false
+	spare = func(uint64) bool { return room }
+	wasm := example(t)
+	cleared := 0
+	for mb := uint64(40); mb <= 240; mb += 20 {
+		for _, room = range []bool{false, true} {
+			_, err := CompileWithin(t.Context(), wasm, Limits{Time: time.Minute, Memory: mb << 20, Threads: limits.CompileThreads, Compiled: limits.CompiledBytes})
+			if err == nil {
+				continue
+			}
+			text, readErr := os.ReadFile(said)
+			if readErr != nil {
+				t.Fatal(readErr)
+			}
+			isLocal := errors.As(err, new(*fs.PathError))
+			crashed := strings.Contains(string(text), "SIGSEGV") || strings.Contains(err.Error(), "signal: segmentation fault")
+			switch {
+			case strings.Contains(err.Error(), "not a valid") || isLocal && room:
+				t.Errorf("%d MiB, room %t: %v", mb, room, err)
+			case isLocal:
+				cleared++
+			case !room && !(crashed && strings.Contains(err.Error(), "the compile stopped after ")):
+				t.Errorf("%d MiB, without room, blamed: %v\n%s", mb, err, text)
+			case !room:
+				t.Logf("%d MiB: a crash that says nothing of memory: %v", mb, err)
+			}
+		}
+	}
+	if cleared < 2 {
+		t.Errorf("cleared at %d limits", cleared)
 	}
 }

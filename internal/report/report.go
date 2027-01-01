@@ -104,8 +104,9 @@ type Results struct {
 	DBPath      string        `json:"db_path"` // session.sqlite, with no hands if a league run dealt none; "" if there is no such file
 	ResultsPath string        `json:"results_path"`
 	LogPath     string        `json:"log_path"`
-	Skipped     []Skip        `json:"skipped,omitempty"` // table: pool bots drawn that would not load here
-	Scores      scores.Scores `json:"scores"`            // the challenger's, from session.sqlite
+	Skipped     []Skip        `json:"skipped,omitempty"`        // table: pool bots drawn and passed over
+	HereOnly    bool          `json:"only_bots_here,omitempty"` // table: a bot was passed over, as the disk had under 50 MiB free, and from then on only bots here already were drawn; false if none was, however full the disk
+	Scores      scores.Scores `json:"scores"`                   // the challenger's, from session.sqlite
 	// BotpokerUpdate is how to update botpoker, when the server named a
 	// newer one current: in the --json object only, never in results.json.
 	BotpokerUpdate *version.Update `json:"botpoker_update,omitempty"`
@@ -116,14 +117,21 @@ type Results struct {
 }
 
 // Skip is a bot a table run drew from the pool and passed over, because
-// it would not load on this computer: who it is and why, in one line.
+// it would not load on this computer, or this computer had no room for it: who it
+// is and why, in one line.
 type Skip struct {
 	Fingerprint string `json:"fingerprint"`
 	Name        string `json:"name"`
 	Version     string `json:"version"`
 	Coach       string `json:"coach"`
 	Reason      string `json:"reason"`
+	// ThisComputer is that the computer had too little disk space, or memory to
+	// compile it: nothing is known against the bot.
+	ThisComputer bool `json:"this_computer,omitempty"`
 }
+
+// hereOnly says what Results.HereOnly does.
+const hereOnly = "The disk had too little space to download more bots, so only bots already on this computer were drawn after that."
 
 // seatsAtATable is how many bots a table seats.
 const seatsAtATable = 6
@@ -544,12 +552,18 @@ func Summary(w io.Writer, r Results) error {
 			label[s.Fingerprint] = s.name(0)
 		}
 	}
-	for _, t := range r.Tables {
+	for i := 0; i < len(r.Tables); i++ {
+		t := r.Tables[i]
+		if last := untouched(r.Tables, i); last > i {
+			fmt.Fprintf(&b, "Tables %d to %d, %s%s\n", t.Table, r.Tables[last].Table, tableHands(t), upload(t))
+			i = last
+			continue
+		}
 		names := make([]string, len(t.Bots))
 		for i, fp := range t.Bots {
 			names[i] = label[fp]
 		}
-		fmt.Fprintf(&b, "Table %d, %s%s: %s\n", t.Table, handCount(t.Hands), upload(t), strings.Join(names, ", "))
+		fmt.Fprintf(&b, "Table %d, %s%s: %s\n", t.Table, tableHands(t), upload(t), strings.Join(names, ", "))
 	}
 	scoreBoard(&b, r)
 	if r.Stopped != "" {
@@ -557,7 +571,14 @@ func Summary(w io.Writer, r Results) error {
 	}
 	faults(&b, r)
 	for _, s := range r.Skipped {
-		fmt.Fprintf(&b, "Skipped, %s %s by %s (%s): would not load here: %s\n", botlabel.Quote(s.Name), botlabel.Show(s.Version), botlabel.Show(s.Coach), short(s.Fingerprint), botlabel.Escape(s.Reason))
+		why := botlabel.Escape(s.Reason)
+		if !s.ThisComputer {
+			why = "would not load here: " + why
+		}
+		fmt.Fprintf(&b, "Skipped, %s %s by %s (%s): %s\n", botlabel.Quote(s.Name), botlabel.Show(s.Version), botlabel.Show(s.Coach), short(s.Fingerprint), why)
+	}
+	if r.HereOnly {
+		b.WriteString(hereOnly + "\n")
 	}
 	fmt.Fprintf(&b, "%s\n", seedLine(r))
 	sessionTables(&b, r, false) // the tables' lines are above
@@ -574,6 +595,30 @@ func Summary(w io.Writer, r Results) error {
 	ending(&b, r)
 	_, err := io.WriteString(w, b.String())
 	return err
+}
+
+// untouched is the last of the tables from i on that one line can stand for:
+// those in a row that wait for the same reason, with no hand saved.
+func untouched(tables []Table, i int) int {
+	j := i
+	for ; j < len(tables); j++ {
+		if t := tables[j]; t.State != Waiting || t.Saved > 0 || t.NotUploaded != tables[i].NotUploaded || t.Table != tables[i].Table+j-i {
+			break
+		}
+	}
+	return max(i, j-1)
+}
+
+// tableHands is how many hands a table's line names: those of its result or, if
+// it has none, those saved.
+func tableHands(t Table) string {
+	switch {
+	case t.Saved > 0:
+		return handCount(t.Saved) + " saved"
+	case t.State == Waiting:
+		return "no hands saved yet"
+	}
+	return handCount(t.Hands)
 }
 
 // UploadUnknown introduces the diagnostic stored in the existing not_uploaded field.
@@ -626,12 +671,17 @@ func sessionTables(b *strings.Builder, r Results, each bool) {
 	}
 	fmt.Fprintf(b, "%s: %s.\n", count(len(r.Tables), "table"), strings.Join(parts, "; "))
 	if each {
-		for _, t := range r.Tables {
+		for i := 0; i < len(r.Tables); i++ {
+			t := r.Tables[i]
+			last := untouched(r.Tables, i)
 			switch {
+			case last > i:
+				fmt.Fprintf(b, "Tables %d to %d, %s: %s.\n", t.Table, r.Tables[last].Table, tableHands(t), botlabel.Escape(strings.TrimSuffix(t.NotUploaded, ".")))
+				i = last
 			case t.NotScored != "":
 				fmt.Fprintf(b, "Table %d isn't in the numbers here: %s.\n", t.Table, botlabel.Escape(strings.TrimSuffix(t.NotScored, ".")))
 			case t.Hands == 0:
-				fmt.Fprintf(b, "Table %d: %s.\n", t.Table, botlabel.Escape(strings.TrimSuffix(t.NotUploaded, ".")))
+				fmt.Fprintf(b, "Table %d, %s: %s.\n", t.Table, tableHands(t), botlabel.Escape(strings.TrimSuffix(t.NotUploaded, ".")))
 			}
 		}
 	}

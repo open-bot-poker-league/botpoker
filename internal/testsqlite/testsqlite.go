@@ -1,15 +1,21 @@
-// Package testsqlite makes SQLite quick for the tests of the commit tier.
+// Package testsqlite makes SQLite quick for the tests of the commit tier, and
+// tells tests who holds a botpoker home folder.
 package testsqlite
 
 import (
 	"context"
+	"database/sql"
 	"database/sql/driver"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"strings"
+	"testing"
 
 	"modernc.org/sqlite"
+	sqlite3 "modernc.org/sqlite/lib"
 
+	"github.com/open-bot-poker-league/botpoker/internal/sqlitefile"
 	"github.com/open-bot-poker-league/botpoker/internal/testtier"
 )
 
@@ -62,4 +68,32 @@ func unflushed(c sqlite.ExecQuerierContext) error {
 		}
 		return sqlite.AuthorizerOK
 	})
+}
+
+// Locked is whether a command holds the home folder just now, so that no other
+// can take it. Unlike a command it doesn't wait for the lock.
+func Locked(t testing.TB, home string) bool {
+	t.Helper()
+	uri, err := sqlitefile.URI(filepath.Join(home, "league.lock"), "_txlock=immediate&_pragma=busy_timeout(0)")
+	if err != nil {
+		t.Error(err)
+		return false
+	}
+	db, err := sql.Open("sqlite", uri)
+	if err != nil {
+		t.Error(err)
+		return false
+	}
+	defer db.Close()
+	tx, err := db.Begin()
+	if err == nil {
+		_ = tx.Rollback()
+		return false
+	}
+	var busy *sqlite.Error
+	if errors.As(err, &busy) && busy.Code()&0xff == sqlite3.SQLITE_BUSY {
+		return true
+	}
+	t.Error(err)
+	return false
 }

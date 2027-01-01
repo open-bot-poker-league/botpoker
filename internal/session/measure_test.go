@@ -17,7 +17,7 @@ import (
 )
 
 // A bot that plays the check's table is measured, the same each time; one
-// that stops is not; one that will not start, or runs out of memory, is
+// that stops is measured up to then; one that will not start, or runs out of memory, is
 // refused. A bot's data is mounted as it is in a
 // session (without it, tgen will not start).
 func TestMeasure(t *testing.T) {
@@ -40,8 +40,8 @@ func TestMeasure(t *testing.T) {
 		t.Errorf("tgen without its data: %+v, why %q, err %v; want refused, naming the file it could not open", m, why, err)
 	}
 	// A bot that starts and then stops (here, a trap) is not refused: it
-	// is filed unmeasured.
-	if m, why, err := Measure(context.Background(), program(t, "recurse"), "", ""); err != nil || m.Peak != 0 || m.Stopped != arena.FaultTrap || !strings.Contains(why, "stopped in the check (trap:") {
+	// is measured up to then.
+	if m, why, err := Measure(context.Background(), program(t, "recurse"), "", ""); err != nil || m.Peak == 0 || m.Short || m.Stopped != arena.FaultTrap || !strings.Contains(why, "stopped in the check (trap:") {
 		t.Errorf("recurse: %+v, why %q, err %v", m, why, err)
 	}
 	// One that stops near its memory limit saying it ran out is refused,
@@ -115,7 +115,7 @@ func TestMeasureNamesTheChairs(t *testing.T) {
 
 // The peak is the most any copy of the bot held, not the first's alone: a
 // bot may take more in another chair than in the one it is measured in. If
-// a copy stops there is no peak: it might have gone on to hold more.
+// a copy stops, it is the most any held until then.
 func TestMeasurePeakIsAnyCopys(t *testing.T) {
 	fp := strings.Repeat("a", 64)
 	m, why, err := Measure(context.Background(), program(t, "chair3grows"), fp, "") // 2 pages, and 100 more in chair 3
@@ -123,7 +123,7 @@ func TestMeasurePeakIsAnyCopys(t *testing.T) {
 		t.Errorf("a peak of %d pages, want 102: why %q, err %v", m.Peak>>16, why, err)
 	}
 	m, why, err = Measure(context.Background(), program(t, "chair3stops"), fp, "")
-	if err != nil || why != "" || m.Stops == 0 || m.Peak != 0 {
+	if err != nil || !strings.HasPrefix(why, "it stopped in the check (trap: ") || m.Stops == 0 || m.Peak != 2<<16 {
 		t.Errorf("a copy stopped: peak %d, %d stops, why %q, err %v", m.Peak, m.Stops, why, err)
 	}
 }
@@ -195,9 +195,10 @@ func TestTallyTimedOut(t *testing.T) {
 		{[]*arena.Bot{late, trap}, arena.FaultDeadline, true},
 	} {
 		var m Measurement
-		all := tally{sat: c.sat}
+		all := tally{sat: c.sat, spare: (*arena.Bot).Spare, said: map[*arena.Bot]*words{}}
 		for _, b := range c.sat {
-			all.stop("", b.Fault())
+			all.said[b] = &words{}
+			all.stop("", b)
 		}
 		all.count(&m)
 		if m.Stopped != c.first || m.Stops != len(c.sat) || m.TimedOut != c.want {

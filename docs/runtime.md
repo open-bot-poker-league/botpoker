@@ -64,7 +64,8 @@ checks the files and the code's shape again on upload.
 
 Compiling costs no fuel. Its 60 seconds are wall time, so a slow or busy
 computer can refuse a module that compiled elsewhere. The memory limit
-applies on Linux, including WSL, not on Windows or macOS.
+applies on Linux, including WSL, not on Windows or macOS. If a compile runs out
+of memory on a computer that doesn't have 2 GiB free, no bot is blamed.
 
 Before it uploads, `publish` also plays 200 hands against five copies of
 your bot. If the bot crashes, returns errors or makes illegal moves, nothing
@@ -78,8 +79,21 @@ and a bot that can't do without it usually stops. Memory and data files
 together never get more than 1 GiB. `starter` and `table` allow the full 1 GiB, so a bot can run there
 and still go over in a League Session. Other opponents may make your
 bot use more than the check did, so where you can, take the memory you'll need
-while the bot loads. If the bot stops in the check, its memory isn't measured,
-and it may use whatever its data files leave of the 1 GiB.
+while the bot loads.
+
+If the bot stops in the check and you publish it with `--anyway`, the figure is
+the most that it or a copy had used by then, so the limit may be too low.
+`publish` names it. There's no figure if it stopped for want of memory, or while
+your computer was short of memory. The bot may then use whatever its data files
+leave of the 1 GiB.
+
+The check keeps six copies of your bot in memory at once. If your computer
+doesn't have the memory for them and the bot says it got none, `publish` doesn't
+blame the bot and uploads nothing, with `--anyway` too. If the bot stops without
+saying so, you get the usual warning, or a refusal if it stops as it loads.
+Either one adds that your computer was short of memory, unless that can't be why
+the bot was refused (its fuel or its ABI version). Close other programs then and
+publish again, or publish from a computer with more memory.
 
 `publish` sends the measured figure with your bot, and the league's public
 list of bots shows it to anyone.

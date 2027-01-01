@@ -4,9 +4,11 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/open-bot-poker-league/botpoker/internal/state"
+	"github.com/open-bot-poker-league/botpoker/internal/testsqlite"
 )
 
 func TestRunLockCoversWorkingCommandsButNotHelp(t *testing.T) {
@@ -45,4 +47,49 @@ func TestRunLockCoversWorkingCommandsButNotHelp(t *testing.T) {
 			t.Errorf("working command opened run state: %v", err)
 		}
 	})
+}
+
+// A command keeps others out of its home folder from its first word to its
+// last, and no longer.
+func TestRunLockIsHeldToTheEnd(t *testing.T) {
+	t.Parallel()
+	six := bots(t)["six"]
+	_, starterHome, starterEnv := starterOf(t, six, 6)
+	_, mine, tableHome, tableEnv := leagueOf(t, must(smallBot()))
+	_, publishHome, publishEnv := setup(t)
+	for _, c := range []struct {
+		home string
+		env  testEnv
+		args []string
+	}{
+		{starterHome, starterEnv, []string{"starter", six, "--hands", "12"}},
+		{tableHome, tableEnv, []string{"table", mine.wasm, "--data", mine.data, "--hands", "10"}},
+		{publishHome, publishEnv, []string{"publish", six, "--name", "Six", "--version", "1.0.0"}},
+	} {
+		t.Run(c.args[0], func(t *testing.T) {
+			t.Parallel()
+			var mu sync.Mutex
+			var said strings.Builder
+			free := ""
+			writes := 0
+			w := writeFunc(func(b []byte) {
+				mu.Lock()
+				defer mu.Unlock()
+				writes++
+				said.Write(b)
+				if free == "" && !testsqlite.Locked(t, c.home) {
+					free = string(b)
+				}
+			})
+			if code := run(c.env.getenv, c.args, w, w); code != exitOK || writes < 3 {
+				t.Fatalf("exit %d, %d writes: %s", code, writes, said.String())
+			}
+			if free != "" {
+				t.Errorf("another command could have run when it said %q", free)
+			}
+			if testsqlite.Locked(t, c.home) {
+				t.Error("the home folder isn't given back")
+			}
+		})
+	}
 }

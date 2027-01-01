@@ -4,8 +4,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
+	"io"
 	"os"
 	"strings"
+	"sync"
+	"syscall"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -81,6 +85,62 @@ func TestPlayAcknowledgesCtrlCBeforeReturning(t *testing.T) {
 			t.Logf("acknowledged on stderr after %s, before the command returned; saved %d hands", acknowledged.Sub(pressed).Round(time.Millisecond), handsSaved)
 		})
 	}
+}
+
+// After Ctrl-C each table under way is listed with the hands that resume goes on
+// from: those in its log, which resume replays before it deals the next one.
+func TestCtrlCNamesTheHandsSaved(t *testing.T) {
+	canPressCtrlC(t)
+	s, mine, home, env := leagueOf(t, must(smallBot()))
+	s.tables, s.hands = 2, 6000
+	x := &sessionTest{t, s, mine, home, env}
+	before := map[int]int{}
+	for _, args := range [][]string{{"league", mine.wasm, "--data", mine.data}, {"resume"}} {
+		var once sync.Once
+		var said strings.Builder
+		code := run(env.getenv, args, writeFunc(func(b []byte) {
+			said.Write(b)
+			if strings.Contains(string(b), ",000 hands  ") { // the count that play logs at every 1,000
+				once.Do(pressCtrlC)
+			}
+		}), io.Discard)
+		text := said.String()
+		if code != exitInterrupted {
+			t.Fatalf("%s: exit %d:\n%s", args[0], code, text)
+		}
+		all := 0
+		for n := 1; n <= s.tables; n++ {
+			saved := countRows(t, x.file(), fmt.Sprintf("SELECT count(*) FROM events WHERE table_no = %d AND line LIKE 'hand %%'", n))
+			if saved < before[n] || saved >= s.hands {
+				t.Fatalf("%s: table %d has %d hands in its log, %d before", args[0], n, saved, before[n])
+			}
+			before[n] = saved
+			all += saved
+			want := fmt.Sprintf("\nTable %d, %s hands saved, not uploaded (%d still to play): ", n, thousands(saved), s.hands-saved)
+			switch saved {
+			case 0:
+				want = fmt.Sprintf("\nTable %d, no hands saved yet, not uploaded (still to play): ", n)
+			case 1:
+				want = fmt.Sprintf("\nTable %d, 1 hand saved, not uploaded (%d still to play): ", n, s.hands-1)
+			}
+			t.Logf("%s: %q", args[0], want)
+			if !strings.Contains(text, want) {
+				t.Errorf("%s doesn't say %q:\n%s", args[0], want, text)
+			}
+		}
+		if all < 900 { // a hand that just ended may not be saved yet as the count is logged
+			t.Errorf("%s: only %d hands are saved:\n%s", args[0], all, text)
+		}
+	}
+	// Once the session is closed there is nothing left to play at them.
+	var words []string
+	for n := 1; n <= s.tables; n++ {
+		if before[n] > 1 {
+			words = append(words, fmt.Sprintf("\nTable %d, %s hands saved, not uploaded (the session closed without it): ", n, thousands(before[n])))
+		}
+	}
+	t.Logf("abandon: %q", words)
+	x.want(exitOK, "abandon", words...)
 }
 
 func TestFastInterruptExitDoesNotPrintPendingNotice(t *testing.T) {
@@ -178,5 +238,74 @@ func TestSecondInterruptQueuedAtStop(t *testing.T) {
 	case <-quit:
 	default:
 		t.Fatal("cleanup discarded the queued second interrupt")
+	}
+}
+
+// In each command a second Ctrl-C ends the process at once, whatever the
+// command does then: here it is stuck in writing its log.
+func TestSecondCtrlCEndsEachCommand(t *testing.T) {
+	canPressCtrlC(t)
+	saved := quitNow
+	t.Cleanup(func() { quitNow = saved })
+	six := bots(t)["six"]
+	_, _, starterEnv := starterOf(t, six, 6)
+	_, mine, _, env := leagueOf(t, must(smallBot()))
+	_, _, publishEnv := setup(t)
+	for _, c := range []struct {
+		env  testEnv
+		args []string
+	}{
+		{starterEnv, []string{"starter", six, "--hands", "6000"}},
+		{env, []string{"table", mine.wasm, "--data", mine.data, "--hands", "6000"}},
+		{env, []string{"league", mine.wasm, "--data", mine.data}},
+		{env, []string{"resume"}}, // the session just interrupted
+		{publishEnv, []string{"publish", six, "--name", "Six", "--version", "1.0.0"}},
+	} {
+		t.Run(c.args[0], func(t *testing.T) {
+			quit := make(chan struct{})
+			quitNow = sync.OnceFunc(func() { close(quit) })
+			var once sync.Once
+			ended := false
+			var out bytes.Buffer
+			log := writeFunc(func(b []byte) {
+				once.Do(func() {
+					// Two signals at once can arrive as one, so it is pressed until it ends.
+					for range 500 {
+						pressCtrlC()
+						select {
+						case <-quit:
+							ended = true
+							return
+						case <-time.After(10 * time.Millisecond):
+						}
+					}
+				})
+			})
+			code := run(c.env.getenv, c.args, writeFunc(func(b []byte) { out.Write(b); log.Write(b) }), log)
+			if !ended {
+				t.Errorf("the second Ctrl-C didn't end it: exit %d: %s", code, &out)
+			}
+		})
+	}
+}
+
+// The notice answers a key: SIGTERM, which no one pressed, gets none, however
+// long the command takes to stop.
+func TestOnlyCtrlCGetsTheNotice(t *testing.T) {
+	for s, want := range map[os.Signal]string{os.Interrupt: interruptNotice + "\n", syscall.SIGTERM: ""} {
+		synctest.Test(t, func(t *testing.T) {
+			var stderr bytes.Buffer
+			sig := make(chan os.Signal, 2)
+			ctx, stop := handleInterrupts(&stderr, sig, func() { t.Error("one signal ended the process") })
+			sig <- s
+			time.Sleep(time.Minute)
+			if ctx.Err() == nil {
+				t.Errorf("%v didn't cancel", s)
+			}
+			stop()
+			if stderr.String() != want {
+				t.Errorf("%v: said %q, want %q", s, stderr.String(), want)
+			}
+		})
 	}
 }

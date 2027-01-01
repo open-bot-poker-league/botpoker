@@ -209,7 +209,8 @@ instead.
 | `run_dir`, `hands_path` (also `db_path`), `results_path`, `log_path` | where the files are; the database's path is empty if a `league` run has none |
 | `session`, `session_over` | `league` only: the session's id, and true once the session has closed. A session with a table set aside stays open, so don't wait for this: check each table's [`state`](#league-tables) |
 | `local` | `table` only: the fingerprints of the bots you gave |
-| `skipped` | `table` only: pool bots that wouldn't load here, and why |
+| `skipped` | `table` only: pool bots that were passed over, and why. `this_computer` is `true` for one that your computer had too little disk space or free memory for; the others wouldn't load here |
+| `only_bots_here` | `table` only: `true` if a bot was passed over because the disk had too little space for downloads. Only bots already on this computer were drawn after that |
 | `summary_path`, `html_path` | printed only, not saved: where `summary.md` and `report.html` are, if they were written |
 | `botpoker_update` | printed only, not saved: a newer `botpoker` is out |
 

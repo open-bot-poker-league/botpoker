@@ -72,8 +72,9 @@ var Default = Limits{
 // past the limits on its shape is refused here, before any child starts.
 // A failure that says nothing about the module is an *fs.PathError, this
 // computer's: the child can't be started (it is out of open files, say),
-// fails at its own work, is killed by something else, or sends an answer
-// that does not load. If ctx ends first, the child is killed and waited
+// fails at its own work, is killed by something else, runs out of memory or
+// threads while this computer couldn't give it what it may use, or sends an
+// answer that does not load. If ctx ends first, the child is killed and waited
 // for, and the error is ctx's.
 func Compile(ctx context.Context, wasm []byte) (*arena.Program, error) {
 	return CompileWithin(ctx, wasm, Default)
@@ -113,9 +114,9 @@ func CompileWithin(ctx context.Context, wasm []byte, l Limits) (*arena.Program, 
 	case out.over:
 		return nil, fmt.Errorf("arena: the module compiled to more than %s, the limit (under File and compile limits in docs/runtime.md)", bytesOf(uint64(l.Compiled)))
 	case err == nil:
-		p, err := arena.Deserialize(wasm, out.b.Bytes())
-		if err != nil { // the child is this program: its answer not loading is this computer's trouble
-			return nil, local(fmt.Errorf("the compiled module it sent back does not load: %w", err))
+		p, err := deserialize(wasm, out.b.Bytes())
+		if err != nil {
+			return nil, notLoaded(err)
 		}
 		return p, nil
 	case !errors.As(err, &exit): // no child ended by itself: it didn't start, or its pipes failed
@@ -124,11 +125,33 @@ func CompileWithin(ctx context.Context, wasm []byte, l Limits) (*arena.Program, 
 		return nil, errors.New(errw.b.String())
 	case exit.ExitCode() == failed || killed(exit):
 		return nil, local(fmt.Errorf("%w: %s", exit, lastLine(errw.b.String())))
-	case outOfMemory(errw.b.String()):
+	case (exit.ExitCode() == starved || outOfMemory(errw.b.String()) || outOfThreads(errw.b.String())) && !spare(l.Memory):
+		return nil, local(&NoRoom{l.Memory})
+	case exit.ExitCode() == starved || outOfMemory(errw.b.String()):
 		return nil, fmt.Errorf("arena: compiling the module needed more than %s of memory, the limit (under File and compile limits in docs/runtime.md)", bytesOf(l.Memory))
 	default:
 		return nil, fmt.Errorf("arena: the compile stopped after %s: %s: %s", time.Since(began).Round(time.Millisecond), exit, lastLine(errw.b.String()))
 	}
+}
+
+// NoRoom is that a compile got no more memory or threads while this computer
+// didn't have the Memory, in bytes, that it may use. It says nothing of the bot.
+type NoRoom struct{ Memory uint64 }
+
+func (e *NoRoom) Error() string {
+	return fmt.Sprintf("the compile got no more memory or threads, and this computer doesn't have the %s of free memory that it may use. No bot is to blame. Close other programs first", bytesOf(e.Memory))
+}
+
+// Lacked is what was missing, for a sentence of a caller's own.
+func (e *NoRoom) Lacked() string { return "the " + bytesOf(e.Memory) + " of free memory" }
+
+// notLoaded is err, why the child's answer does not load, as this computer's
+// trouble: the child is this program.
+func notLoaded(err error) error {
+	if errors.Is(err, arena.ErrNoMemory) {
+		return local(fmt.Errorf("%w. No bot is to blame. Close other programs first", err))
+	}
+	return local(fmt.Errorf("the compiled module it sent back does not load: %w", err))
 }
 
 // local is err, a failure of this computer's or of botpoker's own, as the
@@ -147,10 +170,20 @@ func killed(exit *exec.ExitError) bool {
 // executable is the program to run as the child: this one.
 var executable = os.Executable
 
+// deserialize loads the child's answer; a test sets another.
+var deserialize = arena.Deserialize
+
+// spare asks for memory; a test sets another.
+var spare = arena.Spare
+
+// compileSerialized is the child's compile; a test sets another.
+var compileSerialized = arena.CompileSerialized
+
 // The child's exit codes. What it has to say is on its standard error.
 const (
-	failed  = 1 // it could not do its own work, whatever the module
-	refused = 3 // it refused the module: the reason
+	failed  = 1  // it could not do its own work, whatever the module
+	refused = 3  // it refused the module: the reason
+	starved = 20 // the system, or the child's own limit, refused it memory; Go's runtime itself ends with 2, 4 or 5
 )
 
 // outOfMemory says whether a child's standard error shows it ran out of
@@ -158,6 +191,15 @@ const (
 func outOfMemory(stderr string) bool {
 	return strings.Contains(stderr, "memory allocation of") || strings.Contains(stderr, "out of memory") ||
 		strings.Contains(stderr, "cannot allocate memory")
+}
+
+// outOfThreads says whether a child's standard error shows that it was refused
+// a thread, as Go's runtime, cgo and the compiler say it. They say the same
+// whether the system had none to give or the thread's stack would have passed
+// the child's own memory limit.
+func outOfThreads(stderr string) bool {
+	return strings.Contains(stderr, "pthread_create failed") || strings.Contains(stderr, "failed to create new OS thread") ||
+		strings.Contains(stderr, "ThreadPoolBuildError")
 }
 
 // seconds is d as the docs write a time limit: "60 s", "0.001 s".
@@ -235,12 +277,21 @@ func serve(mem string, in io.Reader, out, errw io.Writer) int {
 		fmt.Fprintln(errw, "compilechild: turning off core dumps:", err)
 		return failed
 	}
+	return compileFor(in, out, errw)
+}
+
+// compileFor is serve once the process has its limits.
+func compileFor(in io.Reader, out, errw io.Writer) int {
 	wasm, err := io.ReadAll(in)
 	if err != nil {
 		fmt.Fprintln(errw, "compilechild: reading the module:", err)
 		return failed
 	}
-	b, err := arena.CompileSerialized(wasm)
+	b, err := compileSerialized(wasm)
+	if errors.Is(err, arena.ErrNoMemory) {
+		fmt.Fprintln(errw, "compilechild:", err)
+		return starved
+	}
 	if err != nil {
 		io.WriteString(errw, err.Error()) // as it is: Compile's error, word for word
 		return refused

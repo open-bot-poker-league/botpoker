@@ -72,7 +72,7 @@ func TestACheckAnswersAsHere(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			c, p := newCheck(t, t.Context(), path)
 			fault, err := c.ABI()
-			_, wantFault, wantErr := p.CheckABI(session.Limits())
+			_, wantFault, wantErr := p.CheckABI(session.Limits(), nil)
 			if !reflect.DeepEqual(fault, wantFault) || err != nil || wantErr != nil {
 				t.Errorf("the ABI: %+v, %v; here %+v, %v", fault, err, wantFault, wantErr)
 			}
@@ -82,6 +82,9 @@ func TestACheckAnswersAsHere(t *testing.T) {
 				m.Decision, want.Decision = 0, 0 // a time
 				if !reflect.DeepEqual(m, want) || why != wantWhy || (err == nil) != (wantErr == nil) || err != nil && err.Error() != wantErr.Error() {
 					t.Errorf("the hands, data %q: %+v, %q, %v; here %+v, %q, %v", dir, m, why, err, want, wantWhy, wantErr)
+				}
+				if errors.As(err, new(*session.NoMemory)) {
+					t.Errorf("the hands, data %q: %v", dir, err)
 				}
 				if errors.As(err, new(*session.Refused)) != errors.As(wantErr, new(*session.Refused)) || errors.Is(err, fs.ErrNotExist) != errors.Is(wantErr, fs.ErrNotExist) {
 					t.Errorf("the hands, data %q: %T %v; here %T", dir, err, err, wantErr)

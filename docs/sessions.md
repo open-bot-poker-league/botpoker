@@ -117,7 +117,8 @@ happens when:
   uses one if it's cut off by a crash or a second Ctrl-C, or if a bot stops
   and `botpoker` can't tell whose fault it was. Starting a bot again uses one
   too, except after its first crash at that table. A single Ctrl-C normally
-  uses none.
+  uses none. If `botpoker` saw your computer refuse a bot memory or a thread in
+  the run that set the table aside, the reason says so.
 - **The saved hands come out differently twice** when they're replayed.
   Usually that's a bot that doesn't play the same way every time.
 - **Its saved hands are damaged.**

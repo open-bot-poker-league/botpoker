@@ -370,8 +370,17 @@ func TestStopWarning(t *testing.T) {
 			[]string{"(exit: exit code 3), the first of 2 times. It ran out of time in the check too. The time limit is"}},
 		{"a crash, then the time limit", session.Measurement{Stops: 2, Stopped: arena.FaultCrash, FirstStop: "(crash: gone)", TimedOut: true}, 1,
 			[]string{"a bug in botpoker too", "It ran out of time in the check too. The time limit is"}},
+		{"a peak", session.Measurement{Stops: 1, Stopped: arena.FaultTrap, FirstStop: "(trap: x)", Peak: 5 << 20}, 0,
+			[]string{"(trap: x). With --anyway, its memory limit in a League Session comes from the most it used in the check, 5 MiB. If"}},
+		{"short of memory", session.Measurement{Stops: 1, Stopped: arena.FaultTrap, FirstStop: "(trap: x)", Short: true}, 0,
+			[]string{"(trap: x). This computer was short of memory too, which may be why. Close other programs and publish again before you use --anyway"}},
+		{"fuel, and short of memory", session.Measurement{Stops: 1, Stopped: arena.FaultDecisionFuel, FirstStop: "(decision fuel: x)", Short: true}, 0,
+			[]string{"(decision fuel: x). This computer was short of memory too, so the bot's memory wasn't measured. Close other"}},
 	} {
 		got := stopWarning(c.m)
+		if strings.Contains(got, "..") || strings.Contains(got, "League Session") != (c.m.Peak > 0) || strings.Contains(got, "short of memory") != c.m.Short {
+			t.Errorf("%s: %s", c.name, got)
+		}
 		if n := strings.Count(got, busy); n != c.busy {
 			t.Errorf("%s: %q %d times, want %d: %s", c.name, busy, n, c.busy, got)
 		}
@@ -425,9 +434,10 @@ func TestPublishStopsWhenTheBotBreaks(t *testing.T) {
 		if code != exitOK || p.posts != posts || !strings.Contains(errw, c.says) || !strings.Contains(out, "published ") {
 			t.Fatalf("%s --anyway: %d, %d uploads\n%s\n%s", c.bot, code, p.posts, out, errw)
 		}
-		// One that stopped in the check has no peak; failed decisions leave it.
+		// Both have a peak. Of one that stopped, the warning tells it.
 		print, _ := fingerprint.Dir(bots(t)[c.bot], "")
-		if peak := p.bots[print.Hex].MemoryPeak; (peak != 0) != (c.bot == "typo") || (peak != 0) != strings.Contains(out, "of memory") {
+		if peak := p.bots[print.Hex].MemoryPeak; peak == 0 || (c.bot == "typo") != strings.Contains(out, "of memory") ||
+			(c.bot == "overfuel") != strings.Contains(errw, "its memory limit in a League Session comes from the most it used in the check, "+size(peak)+". ") {
 			t.Errorf("%s --anyway: filed with a peak of %d\n%s", c.bot, peak, out)
 		}
 	}

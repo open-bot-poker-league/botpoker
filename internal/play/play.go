@@ -1189,7 +1189,7 @@ func (r *run) playTable(ctx context.Context, t *table) {
 			old := t.bots[i].Report()
 			b, err := t.start[i](true)
 			if err != nil {
-				return nil, &session.Undecided{Fault: old.Fault, Why: "it could not be started again: " + err.Error()}
+				return nil, &session.Undecided{Fault: old.Fault, Err: fmt.Errorf("it could not be started again: %w", err)}
 			}
 			t.bots[i] = b
 			t.playing[i].Store(b)

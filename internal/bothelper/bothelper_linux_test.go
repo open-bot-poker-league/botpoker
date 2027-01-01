@@ -58,8 +58,11 @@ func TestNoAddressSpaceIsNotTheBots(t *testing.T) {
 		}
 		return b, err
 	})
-	if how == nil || !strings.Contains(how.Detail, "mmap") {
+	if how == nil || how.Detail != "this computer has too little free memory to start the bot" {
 		t.Fatalf("it stopped by %v, %v", how, err)
+	}
+	if !how.NoMemory {
+		t.Errorf("not told as memory refused: %v", how)
 	}
 	if err == nil && b.Fault().Kind != arena.FaultHost {
 		t.Errorf("the bot is blamed: %v", b.Fault())
@@ -93,6 +96,9 @@ func TestNoMemoryForAHelperIsNotTheBots(t *testing.T) {
 		}
 		if f := b.Fault(); f != nil && f.Kind != arena.FaultHost && f.Kind != arena.FaultLost || f == nil && mb != "60" {
 			t.Errorf("%s MiB: %v", mb, f)
+		}
+		if f := b.Fault(); f != nil && f.NoMemory != strings.Contains(f.Detail, unfed) {
+			t.Errorf("%s MiB: %+v", mb, f)
 		}
 		hs.Close()
 	}

@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"syscall"
@@ -455,6 +456,88 @@ func TestTheLastHandNeedsATry(t *testing.T) {
 		}
 		return
 	}
+}
+
+// Two tables use their last try in one run, one as this computer refused the
+// bot's process memory and one as that was killed. Only the first says so: in
+// this run and as it is saved.
+func TestATableThatMemoryCostATry(t *testing.T) {
+	if testtier.Apart(t) {
+		return
+	}
+	var specs []Spec
+	for i, start := range []string{"", "(global.set $i (i32.const 0))"} { // not the same bot: each has its process
+		seats := perches(t, "")
+		x := "x" + strconv.Itoa(i)
+		seats[1] = Seat{Label: x, Fingerprint: fp(x), WasmPath: bot(t, start, says+waits), Own: true}
+		specs = append(specs, Spec{Table: 2 + i, Seed: 5, Hands: 60, Seats: seats})
+	}
+	g := newGame(t, specs...)
+	g.useTries(t, 0, 2)
+	g.useTries(t, 1, 2)
+	stops := 0
+	got := g.play(t, t.Context(), TablesOptions{Parallel: 1}, whenItWrites(func() error {
+		pids := children(t)
+		pid := pids[len(pids)-1] // the last one started
+		if stops++; stops == 1 {
+			// What Go's runtime says there, just before it ends the process:
+			// one that is really refused memory says so only nearly always.
+			if err := os.WriteFile(fmt.Sprintf("/proc/%d/fd/2", pid), []byte("fatal error: runtime: cannot allocate memory\n"), 0); err != nil {
+				return err
+			}
+			return syscall.Kill(pid, syscall.SIGSEGV)
+		}
+		return syscall.Kill(pid, syscall.SIGKILL)
+	}), nil)
+	if got.err != nil || stops != 2 {
+		t.Fatalf("%d stops, %v\n%s", stops, got.err, got.log)
+	}
+	for i, refused := range []bool{true, false} {
+		got.stands(t, "set aside", g.specs[i], sessiondb.SetAside, -1, 3, "it has no tries left")
+		why := got.Tables[i].Why
+		if NoneToSpare(why) != refused {
+			t.Errorf("table %d: %q\n%s", 2+i, why, got.log)
+		}
+		if n := count(t, g.path, fmt.Sprintf("SELECT count(*) FROM tables WHERE table_no = %d AND why LIKE '%%%s%%'", 2+i, noneToSpare)); (n == 1) != refused {
+			t.Errorf("table %d: saved with it: %d", 2+i, n)
+		}
+	}
+	got.blamesNobody(t, "set aside")
+}
+
+// So does a table whose last try went to a process that this computer wouldn't
+// start.
+func TestATableWithoutAProcess(t *testing.T) {
+	if testtier.Apart(t) { // it limits its user's processes
+		return
+	}
+	if os.Geteuid() == 0 {
+		t.Skip("the limit isn't for root")
+	}
+	seats := perches(t, "")
+	seats[1] = Seat{Label: "x", Fingerprint: fp("x"), WasmPath: bot(t, "", says+waits), Own: true}
+	g := newGame(t, Spec{Table: 2, Seed: 5, Hands: 60, Seats: seats})
+	g.useTries(t, 0, 1)
+	const nproc = 6 // RLIMIT_NPROC, which syscall doesn't name
+	var was syscall.Rlimit
+	if err := syscall.Getrlimit(nproc, &was); err != nil {
+		t.Fatal(err)
+	}
+	got := g.play(t, t.Context(), TablesOptions{}, whenItWrites(func() error {
+		pids := children(t)
+		if err := syscall.Setrlimit(nproc, &syscall.Rlimit{Cur: 1, Max: was.Max}); err != nil {
+			return err
+		}
+		return syscall.Kill(pids[len(pids)-1], syscall.SIGKILL)
+	}), nil)
+	if err := syscall.Setrlimit(nproc, &was); err != nil {
+		t.Fatal(err)
+	}
+	got.stands(t, "no process", g.specs[0], sessiondb.SetAside, -1, 3, "could not be started again: start a process for a bot: ")
+	if why := got.Tables[0].Why; !NoneToSpare(why) {
+		t.Errorf("%s", why)
+	}
+	got.blamesNobody(t, "no process")
 }
 
 // says writes a byte.

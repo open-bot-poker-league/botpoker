@@ -177,3 +177,64 @@ func TestReportEscapesSavedText(t *testing.T) {
 		}
 	}
 }
+
+// A table under way names the hands that are saved, and tables that wait alike
+// with none saved share a line.
+func TestTablesStillToPlay(t *testing.T) {
+	r := manyRuns(t.TempDir())
+	bots := r.Tables[0].Bots
+	wait := func(n, saved int, why string) Table {
+		return Table{Table: n, Bots: bots, Seed: 9, NotUploaded: why, State: Waiting, Saved: saved}
+	}
+	r.Tables = append(r.Tables[:2:2], wait(3, 412, "188 still to play"), wait(4, 1, "599 still to play"), wait(5, 0, "still to play"),
+		wait(6, 0, "still to play"), wait(7, 0, "its bot stopped"), wait(8, 0, "still to play"), wait(9, 2, "598 still to play"),
+		wait(10, 0, "still to play"), wait(11, 0, "still to play"), wait(12, 0, "still to play"),
+		wait(13, 5, "its bot stopped"), wait(14, 0, "its bot stopped"), wait(15, 6, "its bot stopped"))
+	r.Scores.Tables = r.Scores.Tables[:2:2]
+	for n := 3; n <= 15; n++ {
+		r.Scores.Tables = append(r.Scores.Tables, scores.Table{Table: n})
+	}
+	lines := func(s string) (out []string) {
+		for l := range strings.Lines(s) {
+			if strings.HasPrefix(l, "Table") && !strings.HasPrefix(l, "Tables uploaded") {
+				l, _, _ = strings.Cut(strings.TrimSpace(l), ": bot a, ")
+				out = append(out, l)
+			}
+		}
+		return out
+	}
+	var summary, full bytes.Buffer
+	if err := errors.Join(Summary(&summary, r), Full(&full, r)); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := lines(summary.String()), []string{
+		"Table 1, 9,700 hands, uploaded",
+		"Table 2, 300 hands, not uploaded (it was not sent yet)",
+		"Table 3, 412 hands saved, not uploaded (188 still to play)",
+		"Table 4, 1 hand saved, not uploaded (599 still to play)",
+		"Tables 5 to 6, no hands saved yet, not uploaded (still to play)",
+		"Table 7, no hands saved yet, not uploaded (its bot stopped)",
+		"Table 8, no hands saved yet, not uploaded (still to play)",
+		"Table 9, 2 hands saved, not uploaded (598 still to play)",
+		"Tables 10 to 12, no hands saved yet, not uploaded (still to play)",
+		"Table 13, 5 hands saved, not uploaded (its bot stopped)",
+		"Table 14, no hands saved yet, not uploaded (its bot stopped)",
+		"Table 15, 6 hands saved, not uploaded (its bot stopped)",
+	}; !slices.Equal(got, want) {
+		t.Errorf("summary:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	if got, want := lines(full.String()), []string{
+		"Table 3, 412 hands saved: 188 still to play.",
+		"Table 4, 1 hand saved: 599 still to play.",
+		"Tables 5 to 6, no hands saved yet: still to play.",
+		"Table 7, no hands saved yet: its bot stopped.",
+		"Table 8, no hands saved yet: still to play.",
+		"Table 9, 2 hands saved: 598 still to play.",
+		"Tables 10 to 12, no hands saved yet: still to play.",
+		"Table 13, 5 hands saved: its bot stopped.",
+		"Table 14, no hands saved yet: its bot stopped.",
+		"Table 15, 6 hands saved: its bot stopped.",
+	}; !slices.Equal(got, want) {
+		t.Errorf("full report:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}

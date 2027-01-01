@@ -214,6 +214,11 @@ func (ps Parts) Notes() (out []string) {
 		}
 		say("These runs are of different kinds: %s.", strings.Join(each, ", "))
 	}
+	for i, p := range counted {
+		if p.Results.HereOnly && len(counted) > 1 { // one run's own report says it
+			say("Run %d: %s", i+1, hereOnly)
+		}
+	}
 	seeds := counted.sameCards()
 	for _, seed := range byFirst(seeds) {
 		say("Seed %d is the seed of %s, so the same cards were dealt in each: together they say less than as many new hands would, and the ± over all of them can be too small.", seed, numbers("run", seeds[seed]))

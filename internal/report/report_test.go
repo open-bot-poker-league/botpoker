@@ -365,6 +365,14 @@ func TestCheckSkipped(t *testing.T) {
 	if want := `Skipped, "old" 1 by k (zzzzzzzzzzzz): would not load here: the module imports obgl.rand` + "\n"; !strings.Contains(out.String(), want) {
 		t.Fatalf("summary lacks %q:\n%s", want, out.String())
 	}
+	out.Reset() // one that this computer had no room for isn't told as that
+	r.Skipped[0].ThisComputer, r.Skipped[0].Reason = true, "too little disk space for it: x"
+	if err := Summary(&out, r); err != nil {
+		t.Fatal(err)
+	}
+	if want := `Skipped, "old" 1 by k (zzzzzzzzzzzz): too little disk space for it: x` + "\n"; !strings.Contains(out.String(), want) {
+		t.Fatalf("summary lacks %q:\n%s", want, out.String())
+	}
 	out.Reset() // a name from before names were checked: escaped and cut
 	r.Skipped[0].Name = "\u202e" + strings.Repeat("n", 60)
 	if err := Summary(&out, r); err != nil {

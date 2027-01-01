@@ -184,6 +184,9 @@ func bySpots(ctx context.Context, r Results, keep bool) (run *spots.Run, sums *s
 	for _, s := range r.Seats[1:] {
 		run.Opponents = append(run.Opponents, botOf(s))
 	}
+	if r.HereOnly {
+		run.Notes = []string{hereOnly}
+	}
 	me := r.Seats[0]
 	run.Result = spots.Result{Hands: me.Hands, BB100: me.BB100, SE2: me.SE2, Net: me.BB100 * float64(me.Hands) / 100}
 	var none []int

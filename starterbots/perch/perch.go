@@ -11,7 +11,7 @@
 // bands and sizes are six-seat ones; at a smaller table it plays the same
 // rules, untuned, and it is not meant for heads-up.
 //
-//	GOOS=wasip1 GOARCH=wasm go build -trimpath -buildmode=c-shared -o perch.wasm ./starterbots/perch
+//	GOOS=wasip1 GOARCH=wasm go build -trimpath -buildvcs=false -buildmode=c-shared -o perch.wasm ./starterbots/perch
 //
 // Run it from the repository root.
 package main

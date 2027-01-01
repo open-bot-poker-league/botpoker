@@ -65,6 +65,9 @@ type Fault struct {
 	// that decision, or the load, when its process ended: it used none of the
 	// call's time.
 	Unasked bool
+	// NoMemory is whether this computer gave the bot no memory to load in, or
+	// its process no memory or thread, which then crashed, saying so.
+	NoMemory bool
 }
 
 // Cause is what stopped a bot, whatever Kind names it: a trap or an exit
@@ -133,6 +136,7 @@ type Bot struct {
 	dead             bool
 	decisionFuelUsed func(uint64)
 	answer           Answer
+	lastError        string // LastError
 }
 
 // Answer is what a call cost a bot and how it ended, beside the move
@@ -189,17 +193,19 @@ func (p *Program) Start(cfg Config) (*Bot, error) {
 // CheckABI loads the module as Start does, but only as far as the ABI asks
 // before the bot is built: it instantiates the module, runs _initialize,
 // and reads bot_abi, bot_buffer and bot_state_layout if it has one,
-// under lim's start limits and no data. Its answer is the module's ABI version (0 if it was not read)
+// under lim's start limits and no data, with what it writes to output too, if
+// that isn't nil. Its answer is the module's ABI version (0 if it was not read)
 // and the fault Start would stop the bot with there (a version this host
 // does not load, a buffer outside memory, a trap), or nil. It does not call bot_start, so a bot that needs its
 // data to build passes without it.
-func (p *Program) CheckABI(lim Limits) (int32, *Fault, error) {
+func (p *Program) CheckABI(lim Limits, output io.Writer) (int32, *Fault, error) {
 	rt, err := shared()
 	if err != nil {
 		return 0, nil, err
 	}
 	lim = lim.Filled()
 	box := newSandbox(nil, lim)
+	box.output = output
 	store := wasmtime.NewStoreWithData(rt.engine, box)
 	box.store = store
 	store.Limiter(int64(lim.MemoryBytes), 1<<20, 1, 1, 1)
@@ -297,6 +303,7 @@ func (b *Bot) start(rt *runtime, p *Program, abiOnly bool) {
 // illegal move or replies with an error, gets s.CheckOrFold played for it.
 func (b *Bot) Act(s sdk.State) sdk.Action {
 	b.rep.Decisions++
+	b.lastError = ""
 	if b.dead {
 		return s.CheckOrFold()
 	}
@@ -306,6 +313,7 @@ func (b *Bot) Act(s sdk.State) sdk.Action {
 	case err != nil:
 		b.rep.Errors++
 		b.answer.Error = true
+		b.lastError = oneLine(err.Error())
 		b.firstError(fmt.Sprintf("decision %d (hand %d): %v", b.rep.Decisions, s.Hand, err))
 	case !s.Legal.Allows(a):
 		b.rep.Illegal++
@@ -413,6 +421,7 @@ func (b *Bot) fail(decision, hand int, err error) {
 		detail = "it stopped, and the runtime gives no code for why" // its text may hold names of the bot's choice
 	}
 	var hp hostPanic
+	refused := false // by this computer, memory
 	switch {
 	case box.unread != nil:
 		// The error names a file of the bot's, maybe with its whole path:
@@ -425,7 +434,7 @@ func (b *Bot) fail(decision, hand int, err error) {
 	case box.mem == nil && box.fuelSpent() == 0 && !errors.As(err, &trap) && strings.Contains(err.Error(), systemError):
 		// Address space for its memory, say. None of the bot ran, not even a
 		// start section: once it has, the error may hold names of its choice.
-		kind = FaultHost
+		kind, refused = FaultHost, noMemory(err)
 	case box.outOfFuel || errors.As(err, &trap) && trap.Code() != nil && *trap.Code() == wasmtime.OutOfFuel:
 		switch {
 		case decision == 0:
@@ -464,7 +473,10 @@ func (b *Bot) fail(decision, hand int, err error) {
 		}
 	}
 	b.die(decision, hand, kind, detail)
-	b.rep.Fault.Cause = cause
+	if refused {
+		b.rep.Fault.Detail = "this computer has too little free memory to start the bot"
+	}
+	b.rep.Fault.Cause, b.rep.Fault.NoMemory = cause, refused
 	b.rep.Fault.Stalled = kind == FaultDeadline && stalledSince(b.called)
 }
 
@@ -554,6 +566,10 @@ func (b *Bot) memoryBytes() uint64 {
 // Fault is what stopped the bot, or nil while it plays: Report().Fault,
 // without the copies a Report makes.
 func (b *Bot) Fault() *Fault { return b.rep.Fault }
+
+// LastError is the error the bot answered its last decision with, "" if it
+// answered with a move or stopped.
+func (b *Bot) LastError() string { return b.lastError }
 
 // StateLayout is the State layout the bot is sent at each decision
 // (abi.Layout); 0 for a bot whose load stopped before the host read it.

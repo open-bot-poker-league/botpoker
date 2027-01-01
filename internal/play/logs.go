@@ -35,9 +35,18 @@ func OtherFormat(format int) string {
 	return "a newer version of botpoker began it and can finish it, and this version, which plays differently, can't"
 }
 
+// noneToSpare is in the reason of a table that lost a try so. A table that
+// lost one so in an earlier run may lack it: nothing else says it.
+const noneToSpare = "At least once this computer had no memory or thread to spare for a bot"
+
+// NoneToSpare is whether why, a TableResult's, says that this computer had too
+// little memory, or too few threads, for a bot at the table.
+func NoneToSpare(why string) bool { return strings.Contains(why, noneToSpare) }
+
 // lost is why a table can never be finished after differed failed replays.
-// last is how it ended the last time, if that is known.
-func lost(differed int, last string) string {
+// last is how it ended the last time, if that is known, and noMemory whether
+// this computer is known to have had too little memory for a bot at it.
+func lost(differed int, last string, noMemory bool) string {
 	if differed == tablelog.MaxReplays {
 		why := "its saved hands came out differently each time they were played again"
 		if last != "" {
@@ -48,6 +57,9 @@ func lost(differed int, last string) string {
 	why := "it has no tries left"
 	if last != "" {
 		why += ", and the last ended so: " + last
+	}
+	if noMemory {
+		why += ". " + noneToSpare
 	}
 	return fmt.Sprintf("%s. A table has %d tries. It uses one up when botpoker or the computer is cut off while it plays, and when a bot's process has to be started again, except after that bot's first crash. Ctrl-C uses none, unless a bot's process has just stopped", why, tablelog.MaxTries)
 }
@@ -72,7 +84,7 @@ func (r *run) end(t *table, why error) {
 		if differed == tablelog.MaxReplays && !(differs && stop) || errors.Is(why, tablelog.ErrNoTries) {
 			last = ""
 		}
-		if r.setAside(t, lost(differed, last)) {
+		if r.setAside(t, lost(differed, last, t.tries.NoMemory)) {
 			return
 		}
 	}

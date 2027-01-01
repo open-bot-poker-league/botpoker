@@ -212,6 +212,19 @@ func TestTheRateOverRuns(t *testing.T) {
 	}
 }
 
+// Of several runs, those that could draw only some of the opponents are named.
+func TestSeveralSayWhoseDrawWasLimited(t *testing.T) {
+	a, b := named(t, "a", 1, 5), named(t, "b", 2, 6)
+	b.Results.HereOnly = true
+	parts, err := Choose([]Named{a, b})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := parts.Notes(); !slices.Equal(got, []string{"Run 2: " + hereOnly}) {
+		t.Errorf("%q", got)
+	}
+}
+
 // What counts of the runs named: each table once.
 func TestEachTableOnce(t *testing.T) {
 	session := func(n Named) Named {

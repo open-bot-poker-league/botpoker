@@ -133,6 +133,9 @@ func Full(w io.Writer, r Results) error {
 	if r.Stopped != "" {
 		fmt.Fprintf(&b, "Stopped early: %s\n", botlabel.Escape(r.Stopped))
 	}
+	if r.HereOnly {
+		b.WriteString(hereOnly + "\n")
+	}
 	faults(&b, r)
 	if f := r.Fuel; f != nil {
 		fmt.Fprintf(&b, "Your fuel per decision: mean %.1f, p95 ≈%d, p99 ≈%d, max %d (%d decisions)\n", f.Mean, f.P95, f.P99, f.Max, f.Decisions)

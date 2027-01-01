@@ -94,8 +94,30 @@ botpoker help
 
 ## macOS
 
-Install Go from <https://go.dev/dl/>, then a C compiler with
-`xcode-select --install`, and [build botpoker](#build-botpoker).
+1. **Install Go.** From <https://go.dev/dl/>, download the macOS installer (`.pkg`)
+   and open it: ARM64 for Apple silicon, x86-64 for an Intel Mac. If you don't know
+   which you have, `uname -m` says `arm64` or `x86_64`.
+2. **Install a C compiler.** Run `xcode-select --install` in Terminal and choose Install
+   in the window that opens. It can take several minutes, and brings Git too. If it says
+   the tools are already installed, go on.
+3. **Check both** in a new Terminal window. You need Go 1.27.5 or later:
+
+   ```sh
+   go version && cc --version
+   ```
+
+4. **[Get the SDK](#get-the-sdk)** if you haven't yet. Then, from its folder, build
+   `botpoker`, and put Go's bin folder on your PATH so that you can run it from anywhere:
+
+   ```sh
+   CGO_ENABLED=1 go install ./cmd/botpoker &&
+   echo 'export PATH="$HOME/go/bin:$PATH"' >> ~/.zshrc &&
+   source ~/.zshrc &&
+   botpoker help
+   ```
+
+These lines are for zsh, the usual shell on a Mac. If you use another shell, or
+`botpoker help` isn't found, see [Build botpoker](#build-botpoker).
 
 ### Without admin rights
 
@@ -136,7 +158,45 @@ it. Then, in the same shell, go back to the SDK's folder and
 
 ## WSL
 
-Follow the [Linux](#linux) instructions inside WSL.
+WSL runs Linux inside Windows, and `botpoker` runs there as on any Linux computer. On
+Windows, training a bot needs WSL too.
+
+1. **Install WSL,** if you don't have it. Open PowerShell as administrator, run
+   `wsl --install`, and restart Windows. That installs Ubuntu. Open Ubuntu from the
+   Start menu and choose a user name and password. Everything below happens in that window.
+2. **Install a C compiler and Git:**
+
+   ```sh
+   sudo apt update && sudo apt install build-essential git curl
+   ```
+
+3. **Install Go** in your home folder. Nothing is unpacked unless the download matches
+   its checksum:
+
+   ```sh
+   mkdir -p ~/.local && cd ~/.local &&
+   curl -fsSLO https://go.dev/dl/go1.27.5.linux-amd64.tar.gz &&
+   echo "174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91  go1.27.5.linux-amd64.tar.gz" | sha256sum -c &&
+   rm -rf go && tar -xzf go1.27.5.linux-amd64.tar.gz &&
+   echo 'export PATH="$HOME/.local/go/bin:$HOME/go/bin:$PATH"' >> ~/.profile &&
+   . ~/.profile && go version
+   ```
+
+   It replaces any earlier `~/.local/go`. On an ARM computer, use the `arm64` file and
+   checksum from [Without root](#without-root).
+4. **Get the SDK and build `botpoker`:**
+
+   ```sh
+   cd ~ && git clone https://github.com/open-bot-poker-league/botpoker &&
+   cd botpoker && CGO_ENABLED=1 go install ./cmd/botpoker &&
+   botpoker help
+   ```
+
+If `botpoker help` isn't found, see [Build botpoker](#build-botpoker).
+
+Keep the SDK and your bots in your Linux home folder, not under `/mnt/c`: Linux programs
+read Windows' folders much more slowly. WSL gets half of your computer's memory unless
+you [change its settings](https://learn.microsoft.com/windows/wsl/wsl-config).
 
 ## Windows (native)
 

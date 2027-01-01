@@ -7,10 +7,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
+	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/open-bot-poker-league/botpoker/internal/client"
+	"github.com/open-bot-poker-league/botpoker/internal/compilechild"
 	"github.com/open-bot-poker-league/botpoker/internal/config"
 	"github.com/open-bot-poker-league/botpoker/internal/fingerprint"
 	"github.com/open-bot-poker-league/botpoker/internal/limits"
@@ -68,15 +72,22 @@ var checkBudget = 2 * time.Minute
 // fill draws n bots from pool for a table, at random by seed, as
 // pickDefenders does (never one in leave; one per coach). Each bot drawn is downloaded (once:
 // botpoker keeps it) and seated alone, the run log naming it; one that
-// would not load here, or that the disk has no room for, is skipped, and the draw goes on. table is what
-// the errors call the table ("a league table"), command the command to
+// would not load here, or that this computer has no room for, on the disk or in
+// memory to compile it, is skipped, and the draw goes on. Once one is passed over with less than playRoom free, only those
+// here already are drawn, to the end and whatever is freed meanwhile:
+// hereOnly, and one line says so for the rest, which aren't in skipped. table
+// is what the errors call the table ("a league table"), command the command to
 // run again; code is the exit code for err.
 func fill(ctx context.Context, c *client.Client, base config.Value, st *state.State, log io.Writer, pool []client.Entry,
-	leave map[string]bool, n int, seed uint64, table, command string) (seats []play.Seat, skipped []report.Skip, code int, err error) {
+	leave map[string]bool, n int, seed uint64, table, command string) (seats []play.Seat, skipped []report.Skip, hereOnly bool, code int, err error) {
 	stopCode := exitOK
 	var checking time.Duration // spent checking pool bots, of checkBudget
 	var checked []string       // each bot checked, and how long it took
 	short := false             // a bot was skipped for this computer's disk
+	lacked := ""               // the memory this computer didn't have to compile a bot, if one was skipped for that
+	here := map[string]bool{}  // those skipped for this computer, by fingerprint
+	left := map[string]int64{} // the size of those passed over once the disk had no room for any
+	var free int64             // on the disk then
 	seat := func(e client.Entry) (string, error) {
 		if checking >= checkBudget {
 			stopCode = exitNetwork // the pool's bots are slow to load: not this computer's fault
@@ -88,9 +99,20 @@ func fill(ctx context.Context, c *client.Client, base config.Value, st *state.St
 			stopCode = exitLocal
 			return "", err
 		}
-		if err := diskShort(st, []client.Entry{e}); err != nil {
-			why := "too little disk space for it: " + err.Error()
+		if len(left) > 0 {
+			if _, ok := client.Cached(e, dir); !ok {
+				left[e.Fingerprint] = e.WasmBytes + e.DataBytes
+				return "no disk space", nil
+			}
+		} else if err := diskShort(st, []client.Entry{e}); err != nil {
 			short = true
+			if full := (*tooFull)(nil); errors.As(err, &full) && full.free < playRoom {
+				fmt.Fprintf(log, "  too little disk space to download a bot (%s is free), so only bots that are here already are drawn\n", size(full.free))
+				left[e.Fingerprint], free = e.WasmBytes+e.DataBytes, full.free
+				return "no disk space", nil
+			}
+			here[e.Fingerprint] = true
+			why := "too little disk space for it: " + err.Error()
 			fmt.Fprintf(log, "  %s: skipped, %s\n", label(e), why)
 			return why, nil
 		}
@@ -115,6 +137,12 @@ func fill(ctx context.Context, c *client.Client, base config.Value, st *state.St
 		took := time.Since(began)
 		checking += took
 		checked = append(checked, fmt.Sprintf("%s (%s) %s", label(e), fingerprint.Short(e.Fingerprint), took.Round(time.Millisecond)))
+		if none := (*compilechild.NoRoom)(nil); errors.As(err, &none) {
+			lacked, here[e.Fingerprint] = none.Lacked(), true
+			why := fmt.Sprintf("this computer doesn't have %s that compiling it may take. The bot isn't blamed", lacked)
+			fmt.Fprintf(log, "  %s: skipped: %s\n", label(e), why)
+			return why, nil
+		}
 		var stopped *play.StartError // however it stopped, another can be drawn
 		if errors.Is(err, play.ErrLocal) && !errors.As(err, &stopped) {
 			stopCode = exitLocal // this computer's trouble, as a file it could not read: not the bot's fault
@@ -129,19 +157,40 @@ func fill(ctx context.Context, c *client.Client, base config.Value, st *state.St
 		return "", nil
 	}
 	skipped, err = pickDefenders(ctx, pool, leave, n, seed, table, seat)
+	skipped = slices.DeleteFunc(skipped, func(s report.Skip) bool { _, ok := left[s.Fingerprint]; return ok })
+	for i, s := range skipped {
+		skipped[i].ThisComputer = here[s.Fingerprint]
+	}
 	switch {
 	case ctx.Err() != nil: // Ctrl-C during the draw, whatever it was doing then
-		return nil, nil, exitInterrupted, errors.New("stopped by Ctrl-C")
+		return nil, nil, false, exitInterrupted, errors.New("stopped by Ctrl-C")
 	case err != nil:
 		if stopCode == exitOK { // the pool can't fill the table
 			stopCode = exitNetwork
-			if short {
+			if lacked != "" {
+				also := ""
+				if short {
+					also = " Free some disk space too: there was too little for some of them."
+				}
+				stopCode, err = exitLocal, fmt.Errorf("%s needs %d defenders, and only %d could be seated: this computer doesn't have %s that compiling others may take. Nothing was played or uploaded.%s Close other programs, then run %s again",
+					table, n, len(seats), lacked, also, command)
+			} else if len(left) > 0 { // err would name every one of them
+				// The least that helps: room for the smallest of them.
+				need := playRoom - free
+				for i, b := range slices.Sorted(maps.Values(left)) {
+					if i < n-len(seats) {
+						need += b
+					}
+				}
+				stopCode, err = exitLocal, fmt.Errorf("%s needs %d defenders, and only %d could be seated: the disk that holds %s has too little space to download others. Nothing was played or uploaded. Free at least %s more, then run %s again",
+					table, n, len(seats), filepath.Join(st.Dir, "bots"), size(need), command)
+			} else if short {
 				stopCode, err = exitLocal, fmt.Errorf("%w. The disk has too little space for some of them: free some, then run %s again", err, command)
 			}
 		}
-		return nil, nil, stopCode, err
+		return nil, nil, false, stopCode, err
 	}
-	return seats, skipped, exitOK, nil
+	return seats, skipped, len(left) > 0, exitOK, nil
 }
 
 // randomSeed is a table seed that is not 0 (0 asks for a random one).

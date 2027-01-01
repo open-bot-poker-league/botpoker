@@ -488,6 +488,40 @@ func TestAnotherResultCounts(t *testing.T) {
 	}
 }
 
+// Tables set aside for the same reason share a line, and what to do about a
+// computer short of memory is said once, if a table says it was. In the JSON
+// each table has its own line.
+func TestWhyTablesAreSetAside(t *testing.T) {
+	t.Parallel()
+	const (
+		short = "it has no tries left. At least once this computer had no memory or thread to spare for a bot. A table has 3 tries"
+		other = "it has no tries left. A table has 3 tries"
+		close = "Close other programs before you play more."
+	)
+	for _, c := range []struct{ whys, lines []string }{
+		{[]string{other, other, other}, []string{"Tables 1, 2 and 3 can't be finished, each for this reason: " + other}},
+		{[]string{short, other, short}, []string{"Tables 1 and 3 can't be finished, each for this reason: " + short, "Table 2 can't be finished: " + other, close}},
+		{[]string{short, short + ", too", other}, []string{"Table 1 can't be finished: " + short, "Table 2 can't be finished: " + short + ", too", "Table 3 can't be finished: " + other, close}},
+	} {
+		x := newSessionTest(t)
+		x.s.answer = refusing(1, 2, 3)
+		x.want(exitNetwork, "league")
+		var each []string
+		for i, why := range c.whys {
+			x.exec(fmt.Sprintf("UPDATE tables SET state = 'set aside', why = '%s', upload = NULL WHERE table_no = %d", why, i+1))
+			each = append(each, fmt.Sprintf("Table %d can't be finished: %s", i+1, why))
+		}
+		people := "\n" + strings.Join(c.lines, "\n") + "\n\n"
+		x.want(exitOK, "status", "3 can't be finished.\n", people)
+		x.want(exitLocal, "resume", people)
+		b, err := json.Marshal(strings.Join(each, "\n"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		x.want(exitOK, "status --json", `"cant_play":`+string(b))
+	}
+}
+
 func TestAbandon(t *testing.T) {
 	t.Parallel()
 	t.Run("sends first", func(t *testing.T) {
@@ -498,9 +532,14 @@ func TestAbandon(t *testing.T) {
 		x.exec("UPDATE tables SET state = 'set aside', why = 'its log is damaged', upload = NULL WHERE table_no = 2")
 		x.want(exitOK, "status", "2 of 3 tables sent, 1 can't be finished.\n", "Table 2 can't be finished: its log is damaged\n", "\nGive it up:  "+x.typed("abandon")+"    (1 table would be missing: ")
 		x.want(exitLocal, "resume", "botpoker resume: nothing was played\n", "Table 2 can't be finished")
-		x.want(exitOK, "abandon", "is closed: 2 tables count, 1 is missing.\n")
+		const why = "the session closed without it: its log is damaged"
+		x.want(exitOK, "abandon", "is closed: 2 tables count, 1 is missing.\n", "not uploaded ("+why+")")
 		if n := countRows(t, x.file(), "SELECT count(*) FROM session WHERE closed = 1"); n != 1 {
 			t.Error("not saved as closed")
+		}
+		r, err := report.Read(filepath.Join(filepath.Dir(x.file()), "results.json"))
+		if err != nil || r.Tables[1].NotUploaded != why {
+			t.Errorf("results.json: %+v, %v", r.Tables, err)
 		}
 	})
 	t.Run("its answer is lost", func(t *testing.T) {

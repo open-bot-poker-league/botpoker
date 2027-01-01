@@ -75,7 +75,7 @@ func TestTheCompileCacheKeepsAndTakesBack(t *testing.T) {
 		t.Fatalf("taken back: same entry %v, used %v", bytes.Equal(again, kept), info.ModTime())
 	}
 	for _, p := range []*Program{p, q} {
-		if v, fault, err := p.CheckABI(Limits{}); err != nil || fault != nil || v != 2 || p.SHA256() != fmt.Sprintf("%x", sha256.Sum256(wasm)) {
+		if v, fault, err := p.CheckABI(Limits{}, nil); err != nil || fault != nil || v != 2 || p.SHA256() != fmt.Sprintf("%x", sha256.Sum256(wasm)) {
 			t.Fatalf("CheckABI: %d %v %v; sha %s", v, fault, err, p.SHA256())
 		}
 	}
@@ -111,7 +111,7 @@ func TestTheCompileCacheReplacesWhatWontLoad(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
-		if v, fault, err := p.CheckABI(Limits{}); err != nil || fault != nil || v != 2 {
+		if v, fault, err := p.CheckABI(Limits{}, nil); err != nil || fault != nil || v != 2 {
 			t.Fatalf("%s: CheckABI: %d %v %v", name, v, fault, err)
 		}
 		if b, _ := os.ReadFile(c.path(wasm)); bytes.Equal(b, planted) {

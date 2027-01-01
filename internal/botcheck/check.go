@@ -18,17 +18,14 @@ import (
 // It is the arena's own check (arena.Compile, by way of session.Compile,
 // which compiles a module once in a process: valid wasm, WASI preview 1
 // imports only, the guest ABI's exports), and then the module loaded as
-// far as the host reads its ABI version and buffer (Program.CheckABI),
+// far as the host reads its ABI version and buffer (session.CheckABI),
 // under a seat's limits on the load.
 // Passing means only that this load-time preflight passed: bot_start
 // and every later call can still fault. The reason is one line, without
 // the package prefix; it is a *Failed if the check itself failed, which
 // says nothing about the module. ctx stops the compile (session.Compile).
 func Check(ctx context.Context, wasm []byte) (*arena.Program, error) {
-	return CheckWith(ctx, wasm, func(p *arena.Program) (*arena.Fault, error) {
-		_, f, err := p.CheckABI(session.Limits())
-		return f, err
-	})
+	return CheckWith(ctx, wasm, session.CheckABI)
 }
 
 // CheckWith is Check with the module loaded by checkABI, which gives back

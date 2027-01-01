@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/signal"
 	"text/tabwriter"
+	"time"
 
 	"github.com/open-bot-poker-league/botpoker/internal/botlabel"
 	"github.com/open-bot-poker-league/botpoker/internal/ranking"
@@ -53,7 +54,7 @@ func standings(getenv func(string) string, args []string, stdout, stderr io.Writ
 	}
 	raw = botlabel.EscapeJSON(raw)
 	if !*asJSON {
-		raw = standingsTable(ans.Rows)
+		raw = standingsTable(ans, time.Now())
 	}
 	if _, err := stdout.Write(raw); err != nil {
 		return fail(exitLocal, err)
@@ -61,16 +62,19 @@ func standings(getenv func(string) string, args []string, stdout, stderr io.Writ
 	return exitOK
 }
 
-func standingsTable(rows []ranking.Row) []byte {
+func standingsTable(ans ranking.Answer, now time.Time) []byte {
 	var out bytes.Buffer
 	fmt.Fprintln(&out, "Coaches · bb/100 · last 25 sessions")
-	if len(rows) == 0 {
+	if old := ranking.OldScores(ans.OldFrom, now); old != "" {
+		fmt.Fprintln(&out, old)
+	}
+	if len(ans.Rows) == 0 {
 		fmt.Fprintln(&out, "No standings for this view yet.")
 		return out.Bytes()
 	}
 	w := tabwriter.NewWriter(&out, 0, 2, 2, ' ', 0)
 	fmt.Fprintln(w, "Rank\tCoach\tbb/100\tFinish Points\tHands\tSessions")
-	for _, r := range rows {
+	for _, r := range ans.Rows {
 		rate := fmt.Sprintf("%+.1f", r.BB100)
 		if x := r.PlusMinus(); x != "" {
 			rate += " ± " + x

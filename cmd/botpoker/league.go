@@ -171,7 +171,17 @@ func diskShort(st *state.State, bots []client.Entry) error {
 	if enough(need) {
 		return nil
 	}
-	return fmt.Errorf("%s is needed on the disk that holds %s, and %s is free", size(need+playRoom), folder, size(int64(d.Free)))
+	return &tooFull{need: need + playRoom, free: int64(d.Free), folder: folder}
+}
+
+// tooFull is diskShort's error.
+type tooFull struct {
+	need, free int64
+	folder     string
+}
+
+func (e *tooFull) Error() string {
+	return fmt.Sprintf("%s is needed on the disk that holds %s, and %s is free", size(e.need), e.folder, size(e.free))
 }
 
 // start asks for a session with the coach's bot. All that can keep it from

@@ -24,6 +24,9 @@ const failed = 0xC0000000
 // unsaid is how a helper ended of which no crash can be shown to be the same.
 const unsaid = "the process running it crashed without saying how"
 
+// unfed is how a helper ended that this computer gave no thread or memory.
+const unfed = "the computer gave the process running it no thread or memory"
+
 // The Codes of the Cause of a FaultCrash that are not a signal's number
 // or, on Windows, an exit code: two crashes are the same only if these are.
 const (
@@ -41,7 +44,7 @@ var (
 	report = regexp.MustCompile(`(?m)^(?:(?:\[signal )?(SIG[A-Z]+): |(?:\[signal |Exception )0x([0-9a-f]+) |(fatal error|panic|\t+panic): )`)
 	// refused is what Go's runtime, or the native one, says as the computer
 	// gives it no thread or memory.
-	refused = regexp.MustCompile(`failed to create new OS thread|pthread_create failed|newosproc|out of memory|cannot allocate memory|memory allocation of \d+ bytes failed`)
+	refused = regexp.MustCompile(`failed to create new OS thread|pthread_create failed|newosproc|out of memory|cannot allocate memory|memory allocation of \d+ bytes failed|kind: OutOfMemory`)
 )
 
 // told is how a helper crashed, by text, what it wrote to standard error; it
@@ -53,7 +56,7 @@ var (
 // to the league.
 func told(text string) (cause arena.Cause, how string, ok bool) {
 	if refused.MatchString(text) {
-		return arena.Cause{Kind: arena.FaultLost}, "the computer gave the process running it no thread or memory", true
+		return arena.Cause{Kind: arena.FaultLost}, unfed, true
 	}
 	reports := report.FindAllStringSubmatch(text, -1)
 	if len(reports) == 0 {

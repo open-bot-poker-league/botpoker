@@ -109,7 +109,9 @@ and `summary.md` over all of them. See
 ### `botpoker standings`
 
 Shows the coach leaderboard. See
-[how the ranking works](overview.md#leaderboards).
+[how the ranking works](overview.md#leaderboards). If the league can't update
+it right now, `botpoker` says when the scores are from, and `--json` has that
+time as `old_from`.
 
 ## Publish
 
@@ -139,7 +141,9 @@ a space. A version is three numbers, such as `1.0.0`.
 
 Fix it, or add `--anyway` to publish the bot as it is. A bot that won't
 start, or that stops near its memory limit saying it ran out of memory, is
-refused either way. `publish` doesn't look for anything else private, so
+refused either way. So is one that says it got no memory because your computer
+[has too little for the check](runtime.md#file-and-compile-limits), though that
+isn't held against the bot. `publish` doesn't look for anything else private, so
 check that yourself.
 
 ### `botpoker bots`

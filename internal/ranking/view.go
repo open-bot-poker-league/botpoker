@@ -5,6 +5,7 @@ package ranking
 import (
 	"fmt"
 	"net/url"
+	"time"
 )
 
 // View selects an entity, sort and window. Its zero value is the default.
@@ -58,4 +59,22 @@ type Answer struct {
 	What string `json:"what"`
 	When string `json:"when"`
 	Rows []Row  `json:"rows"`
+	// OldFrom is when the scores were read, if the server can't update them
+	// now. It is left out if they are current.
+	OldFrom time.Time `json:"old_from,omitzero"`
+}
+
+// OldScores is what is said with scores that were read at from and can't be
+// updated now, "" for the zero time: they are current. The time has its date if
+// that isn't now's.
+func OldScores(from, now time.Time) string {
+	if from.IsZero() {
+		return ""
+	}
+	from, now = from.UTC(), now.UTC()
+	at := from.Format("15:04 UTC")
+	if from.Format(time.DateOnly) != now.Format(time.DateOnly) {
+		at = from.Format("15:04 UTC on Jan 2, 2006")
+	}
+	return "The leaderboards can't be updated right now. These are from " + at + "."
 }

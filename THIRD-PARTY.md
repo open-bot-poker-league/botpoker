@@ -1,7 +1,7 @@
 # Third-party software
 
 Open Bot Poker League uses code and artwork made by others. The parts we know
-of, and what each license requires, are listed here. Checked for version 0.6.2.
+of, and what each license requires, are listed here. Checked for version 0.6.3.
 
 ## In the SDK
 

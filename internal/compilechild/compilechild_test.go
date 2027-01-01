@@ -100,7 +100,7 @@ func TestABotCompiledInAChildRuns(t *testing.T) {
 	if p.SHA256() != here.SHA256() || p.MemoryMinimum() != here.MemoryMinimum() {
 		t.Fatalf("child %s %d, here %s %d", p.SHA256(), p.MemoryMinimum(), here.SHA256(), here.MemoryMinimum())
 	}
-	if _, f, err := p.CheckABI(arena.Limits{}); err != nil || f != nil {
+	if _, f, err := p.CheckABI(arena.Limits{}, nil); err != nil || f != nil {
 		t.Fatalf("%v %v", err, f)
 	}
 }

@@ -39,7 +39,7 @@ type checkBot struct {
 }
 
 // checkAsk asks for the hands (session.Measure's arguments), or else only for
-// the ABI (arena.Program.CheckABI).
+// the ABI (session.CheckABI).
 type checkAsk struct {
 	Hands            bool
 	Fingerprint, Dir string
@@ -51,6 +51,7 @@ type checkReply struct {
 	Measurement session.Measurement // the hands'
 	Why         string
 	Refused     string // a *session.Refused's reason
+	NoMemory    *session.NoMemory
 	Err         string // any other error
 	NotExist    bool   // whether it is an fs.ErrNotExist
 }
@@ -93,7 +94,7 @@ func NewCheck(ctx context.Context, p *arena.Program) (*Check, error) {
 	return c, nil
 }
 
-// ABI is arena.Program.CheckABI's fault.
+// ABI is session.CheckABI's fault.
 func (c *Check) ABI() (*arena.Fault, error) {
 	r, err := c.ask(checkAsk{})
 	return r.Fault, err
@@ -119,9 +120,14 @@ func (c *Check) ask(a checkAsk) (r checkReply, err error) {
 	case err != nil:
 		c.Close()
 		_, how := ended(c.cmd.ProcessState, c.stderr.String())
+		if how == unfed {
+			return checkReply{}, &session.NoMemory{}
+		}
 		return checkReply{}, fmt.Errorf("the check could not be finished: %s", how)
 	case r.Refused != "":
 		return r, &session.Refused{Reason: r.Refused}
+	case r.NoMemory != nil:
+		return r, r.NoMemory
 	case r.Err != "":
 		return r, &checkError{r.Err, r.NotExist}
 	}
@@ -180,11 +186,12 @@ func serveCheck(in io.Reader, w io.Writer) error {
 		if a.Hands {
 			r.Measurement, r.Why, err = session.Measure(context.Background(), p, a.Fingerprint, a.Dir)
 		} else {
-			_, r.Fault, err = p.CheckABI(session.Limits())
+			r.Fault, err = session.CheckABI(p)
 		}
 		var refused *session.Refused
 		if errors.As(err, &refused) {
 			r.Refused = refused.Reason
+		} else if errors.As(err, &r.NoMemory) {
 		} else if err != nil {
 			r.Err, r.NotExist = err.Error(), errors.Is(err, fs.ErrNotExist)
 		}

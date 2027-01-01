@@ -9,5 +9,5 @@ import (
 
 // In wasm, the bot is Perch:
 //
-//	GOOS=wasip1 GOARCH=wasm go build -trimpath -buildmode=c-shared -o perch.wasm ./starterbots/perch
+//	GOOS=wasip1 GOARCH=wasm go build -trimpath -buildvcs=false -buildmode=c-shared -o perch.wasm ./starterbots/perch
 func init() { wasmbot.Register(func() (sdk.Bot, error) { return Perch{}, nil }) }
