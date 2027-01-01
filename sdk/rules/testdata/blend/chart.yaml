@@ -1,0 +1,31 @@
+# A chart written the way it first came naturally: one fold rule per
+# spot, meant as "fold everything the rules above don't play". Each
+# holds for every hand, so it blends into the rules above it.
+rules:
+  - name: open UTG
+    when: {street: preflop, position: UTG, action: unopened, hand: "77+, ATs+, KQs, AJo+, KQo"}
+    play: raise 2.5bb
+  - name: open HJ
+    when: {street: preflop, position: HJ, action: unopened, hand: "55+, A9s+, KTs+, QTs+, JTs, AJo+, KQo"}
+    play: raise 2.5bb
+  - name: open SB
+    when: {street: preflop, position: SB, action: unopened, hand: "22+, A2s+, K5s+, Q8s+, A2o+, K9o+"}
+    play: raise 3bb
+  - name: fold the rest unopened
+    when: {street: preflop, action: unopened, position: [UTG, HJ, CO, BTN, SB]}
+    play: fold
+  - name: 3bet value in position
+    when: {street: preflop, action: open, in_position: true, hand: "QQ+, AK"}
+    play: raise 3x
+  - name: defend the big blind
+    when: {street: preflop, action: open, position: BB, hand: "JJ-22, ATs-A2s, AQo-A9o"}
+    play: [call 70%, raise 4x 30%]
+  - name: fold the rest facing an open
+    when: {street: preflop, action: open, position: [UTG, HJ, CO, BTN, SB, BB]}
+    play: fold
+  - name: cbet heads-up as the raiser
+    when: {street: flop, aggressor: hero, action: unopened, players: 2}
+    play: [bet 1/2 pot 75%, check]
+  - name: value bet strong hands
+    when: {street: [flop, turn, river], action: unopened, hand: strong}
+    play: bet 2/3 pot

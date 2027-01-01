@@ -1,0 +1,6 @@
+# Left out of an image built from this folder: the history, and the Starter
+# Bots' built files.
+.git
+private
+starterbots/*/*.wasm
+starterbots/*/data

@@ -1,0 +1,5 @@
+# built as README.md says
+/botpoker
+# built by go run ./starterbots/build
+/starterbots/*/*.wasm
+/starterbots/*/data/

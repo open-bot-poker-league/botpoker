@@ -1,0 +1,60 @@
+// Package wasmbot turns an sdk.Bot into a WebAssembly module botpoker
+// can run: the form a bot is played and published in. Register the
+// bot in an init function of its main package:
+//
+//	package main
+//
+//	import (
+//		"github.com/open-bot-poker-league/botpoker/sdk"
+//		"github.com/open-bot-poker-league/botpoker/sdk/wasmbot"
+//	)
+//
+//	func init() { wasmbot.Register(func() (sdk.Bot, error) { return MyBot{}, nil }) }
+//
+//	func main() {}
+//
+// and build it as a WASI reactor; the bot then sees the whole table in
+// State.Seats and State.Button:
+//
+//	GOOS=wasip1 GOARCH=wasm go build -trimpath -buildvcs=false -buildmode=c-shared -o bot.wasm .
+//
+// The same package still builds and runs natively (Register only records
+// the constructor there), so a bot's own tests need no change.
+//
+// What the bot sees when it runs at a table:
+//   - Its data, if it has any, as read-only files under
+//     /data: os.Open("/data/table.bin") and the usual reads work. Read
+//     what a decision needs when it needs it (File.ReadAt) rather than
+//     copying a large file into memory: every read costs fuel, but memory
+//     is capped.
+//   - State.Rand: its seat's, drawn through the host, so a wasm bot
+//     plays the same hands the same way as the native one. Draw from it
+//     only inside Act.
+//   - Nothing else: no network, no writes, no environment. The clock is
+//     not the wall clock: it advances with the work the bot does (a
+//     nanosecond per unit of fuel: about one per wasm instruction) and
+//     with its sleeps, which cost no real time. Standard output and error
+//     are streamed for your bot during starter, table and league runs;
+//     look for output-tableN.txt in the run folder.
+//
+// The constructor runs once, when the bot is loaded (load files there:
+// its time does not count against any decision). Act then runs on every
+// decision, under a fuel and time limit. A panic in Act forfeits that
+// decision (the table checks or folds for the bot) and the bot plays on;
+// a crash that cannot be recovered (out of memory, a fatal runtime error,
+// running out of fuel or time) ends the bot's play: it checks or folds
+// from then on. The arena package has the limits and the exact rules.
+package wasmbot
+
+import "github.com/open-bot-poker-league/botpoker/sdk"
+
+var newBot func() (sdk.Bot, error)
+
+// Register names the function that builds the bot. Call it once, from an
+// init function of the main package.
+func Register(f func() (sdk.Bot, error)) {
+	if newBot != nil {
+		panic("wasmbot: Register called twice")
+	}
+	newBot = f
+}

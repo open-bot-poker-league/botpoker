@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="{{.Policy}}">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Name}}</title>
+<style>{{.CSS}}</style>
+</head>
+<body>
+<main>
+<p class="bot">{{.Name}}</p>
+<p id="sub"></p>
+<div id="app"><noscript>This page needs JavaScript.</noscript></div>
+</main>
+<script type="application/json" id="run">{{.Run}}</script>
+<script>{{.JS}}</script>
+</body>
+</html>

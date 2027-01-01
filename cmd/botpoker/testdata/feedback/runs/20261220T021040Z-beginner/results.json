@@ -1,0 +1,527 @@
+{
+  "kind": "beginner",
+  "started_at": "2026-12-20T02:10:40.062988528Z",
+  "elapsed_s": 0.601299006,
+  "server": "https://obpl.example",
+  "challenger": "a68e47a818418cbc2300761a6fdc226867319c6c2d6dfa959a677d02fa596324",
+  "wasm": "/home/coach/mybot/mybot.wasm",
+  "defenders": [
+    "e2b4058a53f5e784d4c00eb60fb63d1a421753365847bc8b13d967bac367b394",
+    "1bdc82eab19ca2ea48535c7c040077045d8da503fcb7597e1645f1c83149eac6",
+    "c385b9b55aa11e6e8d50a8ffca8604fc1fd790e145b917b73f66d8e67c27e804",
+    "9583153305476bf596c01f81e8773aaa8c8bf116a16ada91799d39a671799df1",
+    "02575688a7266825087cf5115ceebce886d5af1189d3286a1c4f065456327863",
+    "6f294bb7dc96c2c85065dcdfc6d54adf846e4b5458742f8811c7bc6e7ab41162"
+  ],
+  "seed": "3",
+  "hands": 120,
+  "seats": [
+    {
+      "label": "perch",
+      "fingerprint": "a68e47a818418cbc2300761a6fdc226867319c6c2d6dfa959a677d02fa596324",
+      "hands": 120,
+      "chips": -7544,
+      "bb100": -62.86666666666667,
+      "se": 312.9955588800233
+    },
+    {
+      "label": "Fish2",
+      "fingerprint": "e2b4058a53f5e784d4c00eb60fb63d1a421753365847bc8b13d967bac367b394",
+      "hands": 100,
+      "chips": 16006,
+      "bb100": 160.06,
+      "se": 445.5804066063892
+    },
+    {
+      "label": "Fish3",
+      "fingerprint": "1bdc82eab19ca2ea48535c7c040077045d8da503fcb7597e1645f1c83149eac6",
+      "hands": 100,
+      "chips": 1157,
+      "bb100": 11.57,
+      "se": 362.87509893247363
+    },
+    {
+      "label": "Fish4",
+      "fingerprint": "c385b9b55aa11e6e8d50a8ffca8604fc1fd790e145b917b73f66d8e67c27e804",
+      "hands": 100,
+      "chips": 44379,
+      "bb100": 443.79,
+      "se": 460.69634958857927
+    },
+    {
+      "label": "Fish5",
+      "fingerprint": "9583153305476bf596c01f81e8773aaa8c8bf116a16ada91799d39a671799df1",
+      "hands": 100,
+      "chips": -63098,
+      "bb100": -630.98,
+      "se": 353.5467000084553
+    },
+    {
+      "label": "Fish6",
+      "fingerprint": "02575688a7266825087cf5115ceebce886d5af1189d3286a1c4f065456327863",
+      "hands": 100,
+      "chips": 15425,
+      "bb100": 154.25,
+      "se": 441.47699858291344
+    },
+    {
+      "label": "Fish1",
+      "fingerprint": "6f294bb7dc96c2c85065dcdfc6d54adf846e4b5458742f8811c7bc6e7ab41162",
+      "hands": 100,
+      "chips": -6325,
+      "bb100": -63.25,
+      "se": 276.9007897216706
+    }
+  ],
+  "tables": [
+    {
+      "table": 1,
+      "hands": 20,
+      "bots": [
+        "a68e47a818418cbc2300761a6fdc226867319c6c2d6dfa959a677d02fa596324",
+        "e2b4058a53f5e784d4c00eb60fb63d1a421753365847bc8b13d967bac367b394",
+        "1bdc82eab19ca2ea48535c7c040077045d8da503fcb7597e1645f1c83149eac6",
+        "c385b9b55aa11e6e8d50a8ffca8604fc1fd790e145b917b73f66d8e67c27e804",
+        "9583153305476bf596c01f81e8773aaa8c8bf116a16ada91799d39a671799df1",
+        "02575688a7266825087cf5115ceebce886d5af1189d3286a1c4f065456327863"
+      ]
+    },
+    {
+      "table": 2,
+      "hands": 20,
+      "bots": [
+        "a68e47a818418cbc2300761a6fdc226867319c6c2d6dfa959a677d02fa596324",
+        "6f294bb7dc96c2c85065dcdfc6d54adf846e4b5458742f8811c7bc6e7ab41162",
+        "1bdc82eab19ca2ea48535c7c040077045d8da503fcb7597e1645f1c83149eac6",
+        "c385b9b55aa11e6e8d50a8ffca8604fc1fd790e145b917b73f66d8e67c27e804",
+        "9583153305476bf596c01f81e8773aaa8c8bf116a16ada91799d39a671799df1",
+        "02575688a7266825087cf5115ceebce886d5af1189d3286a1c4f065456327863"
+      ]
+    },
+    {
+      "table": 3,
+      "hands": 20,
+      "bots": [
+        "a68e47a818418cbc2300761a6fdc226867319c6c2d6dfa959a677d02fa596324",
+        "6f294bb7dc96c2c85065dcdfc6d54adf846e4b5458742f8811c7bc6e7ab41162",
+        "e2b4058a53f5e784d4c00eb60fb63d1a421753365847bc8b13d967bac367b394",
+        "c385b9b55aa11e6e8d50a8ffca8604fc1fd790e145b917b73f66d8e67c27e804",
+        "9583153305476bf596c01f81e8773aaa8c8bf116a16ada91799d39a671799df1",
+        "02575688a7266825087cf5115ceebce886d5af1189d3286a1c4f065456327863"
+      ]
+    },
+    {
+      "table": 4,
+      "hands": 20,
+      "bots": [
+        "a68e47a818418cbc2300761a6fdc226867319c6c2d6dfa959a677d02fa596324",
+        "6f294bb7dc96c2c85065dcdfc6d54adf846e4b5458742f8811c7bc6e7ab41162",
+        "e2b4058a53f5e784d4c00eb60fb63d1a421753365847bc8b13d967bac367b394",
+        "1bdc82eab19ca2ea48535c7c040077045d8da503fcb7597e1645f1c83149eac6",
+        "9583153305476bf596c01f81e8773aaa8c8bf116a16ada91799d39a671799df1",
+        "02575688a7266825087cf5115ceebce886d5af1189d3286a1c4f065456327863"
+      ]
+    },
+    {
+      "table": 5,
+      "hands": 20,
+      "bots": [
+        "a68e47a818418cbc2300761a6fdc226867319c6c2d6dfa959a677d02fa596324",
+        "6f294bb7dc96c2c85065dcdfc6d54adf846e4b5458742f8811c7bc6e7ab41162",
+        "e2b4058a53f5e784d4c00eb60fb63d1a421753365847bc8b13d967bac367b394",
+        "1bdc82eab19ca2ea48535c7c040077045d8da503fcb7597e1645f1c83149eac6",
+        "c385b9b55aa11e6e8d50a8ffca8604fc1fd790e145b917b73f66d8e67c27e804",
+        "02575688a7266825087cf5115ceebce886d5af1189d3286a1c4f065456327863"
+      ]
+    },
+    {
+      "table": 6,
+      "hands": 20,
+      "bots": [
+        "a68e47a818418cbc2300761a6fdc226867319c6c2d6dfa959a677d02fa596324",
+        "6f294bb7dc96c2c85065dcdfc6d54adf846e4b5458742f8811c7bc6e7ab41162",
+        "e2b4058a53f5e784d4c00eb60fb63d1a421753365847bc8b13d967bac367b394",
+        "1bdc82eab19ca2ea48535c7c040077045d8da503fcb7597e1645f1c83149eac6",
+        "c385b9b55aa11e6e8d50a8ffca8604fc1fd790e145b917b73f66d8e67c27e804",
+        "9583153305476bf596c01f81e8773aaa8c8bf116a16ada91799d39a671799df1"
+      ]
+    }
+  ],
+  "db_path": "/home/coach/.botpoker/runs/20261220T021040Z-beginner/hands.sqlite",
+  "results_path": "/home/coach/.botpoker/runs/20261220T021040Z-beginner/results.json",
+  "log_path": "/home/coach/.botpoker/runs/20261220T021040Z-beginner/run.log",
+  "scores": {
+    "hands": 120,
+    "big_blind": 100,
+    "split": {
+      "won_without_showdown": {
+        "hands": 17,
+        "chips": 1750,
+        "bb100": 14.583333333333336,
+        "se": 4.030513575531
+      },
+      "lost_without_showdown": {
+        "hands": 93,
+        "chips": -2600,
+        "bb100": -21.66666666666667,
+        "se": 4.337532978964438
+      },
+      "won_at_showdown": {
+        "hands": 6,
+        "chips": 39345,
+        "bb100": 327.875,
+        "se": 201.70722381810268
+      },
+      "lost_at_showdown": {
+        "hands": 4,
+        "chips": -46039,
+        "bb100": -383.65833333333336,
+        "se": 234.80318580428633
+      }
+    },
+    "tables": [
+      {
+        "table": 1,
+        "hands": 20,
+        "chips": -200,
+        "bb100": -10,
+        "se": 1436.5693783968,
+        "rank": 3
+      },
+      {
+        "table": 2,
+        "hands": 20,
+        "chips": 16820,
+        "bb100": 841,
+        "se": 689.3929060756053,
+        "rank": 2
+      },
+      {
+        "table": 3,
+        "hands": 20,
+        "chips": -2919,
+        "bb100": -145.95,
+        "se": 149.83704262332884,
+        "rank": 4
+      },
+      {
+        "table": 4,
+        "hands": 20,
+        "chips": -2845,
+        "bb100": -142.25,
+        "se": 177.958627288243,
+        "rank": 5
+      },
+      {
+        "table": 5,
+        "hands": 20,
+        "chips": 1200,
+        "bb100": 60,
+        "se": 87.55449430888291,
+        "rank": 2
+      },
+      {
+        "table": 6,
+        "hands": 20,
+        "chips": -19600,
+        "bb100": -980,
+        "se": 995.8823117956099,
+        "rank": 5
+      }
+    ],
+    "rank": {
+      "mean": 3.5,
+      "se": 0.5627314338711378,
+      "of": 6,
+      "tables": 6
+    },
+    "endings": {
+      "fold_preflop": {
+        "hands": 93,
+        "chips": -2600,
+        "bb100": -21.66666666666667,
+        "se": 4.337532978964438
+      },
+      "fold_flop": {
+        "hands": 0,
+        "chips": 0,
+        "bb100": 0,
+        "se": 0
+      },
+      "fold_turn": {
+        "hands": 0,
+        "chips": 0,
+        "bb100": 0,
+        "se": 0
+      },
+      "fold_river": {
+        "hands": 0,
+        "chips": 0,
+        "bb100": 0,
+        "se": 0
+      },
+      "uncontested": {
+        "hands": 17,
+        "chips": 1750,
+        "bb100": 14.583333333333336,
+        "se": 4.030513575531
+      },
+      "showdown": {
+        "hands": 10,
+        "chips": -6694,
+        "bb100": -55.78333333333333,
+        "se": 312.9416735784665
+      }
+    },
+    "positions": {
+      "btn": {
+        "hands": 20,
+        "chips": 3970,
+        "bb100": 198.5,
+        "se": 175.24310182384386
+      },
+      "sb": {
+        "hands": 22,
+        "chips": 14350,
+        "bb100": 652.2727272727273,
+        "se": 616.9281995374294
+      },
+      "bb": {
+        "hands": 21,
+        "chips": -3045,
+        "bb100": -145,
+        "se": 169.96148022980023
+      },
+      "utg": {
+        "hands": 19,
+        "chips": -23269,
+        "bb100": -1224.6842105263158,
+        "se": 1038.1858109633192
+      },
+      "hj": {
+        "hands": 19,
+        "chips": 19900,
+        "bb100": 1047.3684210526317,
+        "se": 1047.3684210526317
+      },
+      "co": {
+        "hands": 19,
+        "chips": -19450,
+        "bb100": -1023.6842105263158,
+        "se": 1048.7626266660213
+      }
+    },
+    "style": {
+      "vpip": {
+        "n": 21,
+        "of": 120
+      },
+      "pfr": {
+        "n": 17,
+        "of": 120
+      },
+      "cbet": {
+        "n": 4,
+        "of": 4
+      },
+      "fold_to_cbet": {
+        "n": 0,
+        "of": 2
+      }
+    },
+    "opponents": [
+      {
+        "fingerprint": "e2b4058a53f5e784d4c00eb60fb63d1a421753365847bc8b13d967bac367b394",
+        "own": {
+          "hands": 100,
+          "chips": 16006,
+          "bb100": 160.06,
+          "se": 445.5804066063892
+        },
+        "style": {
+          "vpip": {
+            "n": 18,
+            "of": 100
+          },
+          "pfr": {
+            "n": 16,
+            "of": 100
+          },
+          "cbet": {
+            "n": 4,
+            "of": 4
+          },
+          "fold_to_cbet": {
+            "n": 0,
+            "of": 2
+          }
+        },
+        "you": {
+          "chips": -19425,
+          "bb100": -194.25,
+          "se": 199.13064052262146
+        }
+      },
+      {
+        "fingerprint": "1bdc82eab19ca2ea48535c7c040077045d8da503fcb7597e1645f1c83149eac6",
+        "own": {
+          "hands": 100,
+          "chips": 1157,
+          "bb100": 11.57,
+          "se": 362.87509893247363
+        },
+        "style": {
+          "vpip": {
+            "n": 16,
+            "of": 100
+          },
+          "pfr": {
+            "n": 11,
+            "of": 100
+          },
+          "cbet": {
+            "n": 1,
+            "of": 1
+          },
+          "fold_to_cbet": {
+            "n": 0,
+            "of": 5
+          }
+        },
+        "you": {
+          "chips": 10420,
+          "bb100": 104.2,
+          "se": 75.58367896082146
+        }
+      },
+      {
+        "fingerprint": "c385b9b55aa11e6e8d50a8ffca8604fc1fd790e145b917b73f66d8e67c27e804",
+        "own": {
+          "hands": 100,
+          "chips": 44379,
+          "bb100": 443.79,
+          "se": 460.69634958857927
+        },
+        "style": {
+          "vpip": {
+            "n": 15,
+            "of": 100
+          },
+          "pfr": {
+            "n": 10,
+            "of": 100
+          },
+          "cbet": {
+            "n": 2,
+            "of": 2
+          },
+          "fold_to_cbet": {
+            "n": 0,
+            "of": 2
+          }
+        },
+        "you": {
+          "chips": -19650,
+          "bb100": -196.5,
+          "se": 197.01209392195994
+        }
+      },
+      {
+        "fingerprint": "9583153305476bf596c01f81e8773aaa8c8bf116a16ada91799d39a671799df1",
+        "own": {
+          "hands": 100,
+          "chips": -63098,
+          "bb100": -630.98,
+          "se": 353.5467000084553
+        },
+        "style": {
+          "vpip": {
+            "n": 19,
+            "of": 100
+          },
+          "pfr": {
+            "n": 17,
+            "of": 100
+          },
+          "cbet": {
+            "n": 4,
+            "of": 4
+          },
+          "fold_to_cbet": {
+            "n": 0,
+            "of": 1
+          }
+        },
+        "you": {
+          "chips": 16255,
+          "bb100": 162.55,
+          "se": 201.9067628481978
+        }
+      },
+      {
+        "fingerprint": "02575688a7266825087cf5115ceebce886d5af1189d3286a1c4f065456327863",
+        "own": {
+          "hands": 100,
+          "chips": 15425,
+          "bb100": 154.25,
+          "se": 441.47699858291344
+        },
+        "style": {
+          "vpip": {
+            "n": 16,
+            "of": 100
+          },
+          "pfr": {
+            "n": 12,
+            "of": 100
+          },
+          "cbet": {
+            "n": 2,
+            "of": 2
+          },
+          "fold_to_cbet": {
+            "n": 0,
+            "of": 3
+          }
+        },
+        "you": {
+          "chips": -3069,
+          "bb100": -30.69,
+          "se": 29.866324047683076
+        }
+      },
+      {
+        "fingerprint": "6f294bb7dc96c2c85065dcdfc6d54adf846e4b5458742f8811c7bc6e7ab41162",
+        "own": {
+          "hands": 100,
+          "chips": -6325,
+          "bb100": -63.25,
+          "se": 276.9007897216706
+        },
+        "style": {
+          "vpip": {
+            "n": 15,
+            "of": 100
+          },
+          "pfr": {
+            "n": 9,
+            "of": 100
+          },
+          "cbet": {
+            "n": 0,
+            "of": 0
+          },
+          "fold_to_cbet": {
+            "n": 0,
+            "of": 2
+          }
+        },
+        "you": {
+          "chips": 7925,
+          "bb100": 79.25,
+          "se": 69.5912080465179
+        }
+      }
+    ]
+  }
+}
