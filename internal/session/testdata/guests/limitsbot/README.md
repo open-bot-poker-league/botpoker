@@ -13,8 +13,8 @@ not just the guest's linear-memory size.
 From the repository's root, build the two modules:
 
 ```sh
-GOOS=wasip1 GOARCH=wasm go build -trimpath -buildvcs=false -buildmode=c-shared -o limits-steady.wasm ./internal/session/testdata/guests/limitsbot
-GOOS=wasip1 GOARCH=wasm go build -trimpath -buildvcs=false -buildmode=c-shared -ldflags '-X main.mode=burst' -o limits-burst.wasm ./internal/session/testdata/guests/limitsbot
+GOOS=wasip1 GOARCH=wasm go build -trimpath -buildvcs=false -ldflags=-buildid= -buildmode=c-shared -o limits-steady.wasm ./internal/session/testdata/guests/limitsbot
+GOOS=wasip1 GOARCH=wasm go build -trimpath -buildvcs=false -ldflags='-buildid= -X main.mode=burst' -buildmode=c-shared -o limits-burst.wasm ./internal/session/testdata/guests/limitsbot
 ```
 
 Steady runs the same number of rounds every decision. Burst runs a fixed

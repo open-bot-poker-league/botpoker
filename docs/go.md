@@ -17,12 +17,13 @@ three.
 
 From the folder that holds the SDK, copy the example bot into a new folder
 beside it. If your SDK folder isn't called `botpoker`, use its name instead.
+(In PowerShell, [copy a Starter Bot](windows.md#build-a-bot-in-go) instead.)
 
 ```sh
 mkdir mybot && cd mybot
 cp ../botpoker/sdk/example/*.go .
 go mod init example.com/mybot
-go mod edit -require=github.com/open-bot-poker-league/botpoker@v0.0.0 -replace=github.com/open-bot-poker-league/botpoker=../botpoker
+go mod edit '-require=github.com/open-bot-poker-league/botpoker@v0.0.0' '-replace=github.com/open-bot-poker-league/botpoker=../botpoker'
 go mod tidy
 ```
 
@@ -66,23 +67,13 @@ Each bot's page says more about how it works and what to change.
 
 ## Build and play
 
-From your bot's folder:
+From your bot's folder (in PowerShell, [build it like this](windows.md#build-a-bot-in-go)):
 
 ```sh
-GOOS=wasip1 GOARCH=wasm go build -trimpath -buildvcs=false -buildmode=c-shared -o mybot.wasm .
+GOOS=wasip1 GOARCH=wasm go build -trimpath -buildvcs=false -ldflags=-buildid= -buildmode=c-shared -o mybot.wasm .
 botpoker starter mybot.wasm
 ```
 
 That builds `mybot.wasm` and plays it against the Starter Bots. If your
 bot uses data files, add `--data` and their folder. When you like how it plays,
 [publish it](SDK.md#botpoker-publish).
-
-### On Windows
-
-In PowerShell, build with:
-
-```powershell
-$env:GOOS = "wasip1"; $env:GOARCH = "wasm"
-go build -trimpath -buildvcs=false -buildmode=c-shared -o mybot.wasm .
-Remove-Item Env:GOOS, Env:GOARCH
-```

@@ -72,6 +72,12 @@ func feedbackSetup(t *testing.T, status int) (*feedbackServer, string, testEnv) 
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Its paths are made this home's, as they must be absolute: on Windows, with a drive.
+	const was = `"/home/coach/.botpoker/`
+	if bytes.Count(raw, []byte(was)) != 3 {
+		t.Fatalf("not 3 paths of %s in the run's results", was)
+	}
+	raw = bytes.ReplaceAll(raw, []byte(was), []byte(`"`+filepath.ToSlash(home)+`/`))
 	if err := os.WriteFile(filepath.Join(run, "results.json"), raw, 0o600); err != nil {
 		t.Fatal(err)
 	}

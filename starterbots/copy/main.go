@@ -46,6 +46,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/open-bot-poker-league/botpoker/internal/shellword"
 )
 
 // sdk is the SDK's module path; starterbots the bots' folder in it.
@@ -94,11 +96,11 @@ func run(args []string, root string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	fmt.Fprintf(stdout, "copied %s to %s, module %s\n", bot, dest, *module)
-	fmt.Fprintf(stdout, "  its go.mod finds the SDK at %s, relative to %s: if you move either folder, run go mod edit -replace=%s=NEW in the copy, NEW the SDK's folder from there\n", rel, dest, sdk)
+	fmt.Fprintf(stdout, "  its go.mod finds the SDK at %s, relative to %s: if you move either folder, run go mod edit \"-replace=%s=NEW\" in the copy, NEW the SDK's folder from there\n", rel, dest, sdk)
 	for _, l := range left {
 		fmt.Fprintf(stdout, "  left out %s: %s\n", l.path, l.why)
 	}
-	fmt.Fprintf(stdout, "next: cd %s && go mod tidy\n", shellQuote(dest))
+	fmt.Fprintf(stdout, "next: %s\n", shellword.In(dest, "go mod tidy"))
 	return 0
 }
 
@@ -330,14 +332,6 @@ func modFile(module, goVersion, rel string) ([]byte, error) {
 func checkModule(path string) error {
 	_, err := modFile(path, "1.21", "../x")
 	return err
-}
-
-// shellQuote is p quoted for a POSIX shell if it needs it.
-func shellQuote(p string) string {
-	if p != "" && strings.Trim(p, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_./") == "" {
-		return p
-	}
-	return "'" + strings.ReplaceAll(p, "'", `'\''`) + "'"
 }
 
 // repoint is a Go file's source with each import of the bot's own

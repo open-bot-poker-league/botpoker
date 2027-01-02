@@ -137,8 +137,8 @@ const hereOnly = "The disk had too little space to download more bots, so only b
 const seatsAtATable = 6
 
 // Check says what is wrong with r, if anything: an unknown kind, a path
-// that is not absolute, seats that are not the challenger and then the
-// defenders in order, a defender declared twice, a bb/100 that is not a
+// that is not absolute (on this system or another), seats that are not the
+// challenger and then the defenders in order, a defender declared twice, a bb/100 that is not a
 // number, a table run of more than one table, a league session whose
 // tables do not each say whether they were uploaded (or an older league
 // run, of one table, that is not one), a session or table seeds where
@@ -167,8 +167,13 @@ func (r *Results) check() error {
 		if p.path == "" && p.name == "db_path" && r.session() {
 			continue
 		}
-		if !filepath.IsAbs(p.path) {
+		if !filepath.IsAbs(p.path) && !elsewhere(p.path) {
 			return fmt.Errorf("%s %q is not an absolute path", p.name, p.path)
+		}
+	}
+	for _, t := range r.Tables {
+		if p := t.HandsPath; p != "" && !filepath.IsAbs(p) && !elsewhere(p) {
+			return fmt.Errorf("table %d's hands_path %q is not an absolute path", t.Table, p)
 		}
 	}
 	if err := r.checkSession(); err != nil {
@@ -408,6 +413,9 @@ func (r *Results) checkScores() error {
 func Write(r Results) error {
 	r.BotpokerUpdate = nil // a note for this run's output, not a result
 	r.Views = nil          // nor are these
+	if elsewhere(r.ResultsPath) {
+		return fmt.Errorf("%w: results_path %q is another system's", ErrInvalid, r.ResultsPath)
+	}
 	b, err := encode(r)
 	if err != nil {
 		return err
@@ -729,16 +737,20 @@ func hands(b *strings.Builder, r Results) {
 	}
 	if len(paths) == 0 || len(paths) == 1 && paths[0] == r.DBPath && all {
 		if r.DBPath != "" {
-			sqliteLine(b, "SQLite", r.DBPath)
+			sqliteLine(b, "SQLite", r.DBPath, r)
 		}
 		return
 	}
 	for _, p := range paths {
-		sqliteLine(b, "SQLite, table "+list(at[p]), p)
+		sqliteLine(b, "SQLite, table "+list(at[p]), p, r)
 	}
 }
 
-func sqliteLine(b *strings.Builder, what, path string) {
+func sqliteLine(b *strings.Builder, what, path string, r Results) {
+	if elsewhere(path) {
+		fmt.Fprintf(b, "%s: not in %s. The run was made on another system, where it was %s\n", what, botlabel.Escape(filepath.Dir(r.ResultsPath)), botlabel.Escape(path))
+		return
+	}
 	if !isFile(path) {
 		fmt.Fprintf(b, "%s: gone, it was at %s\n", what, botlabel.Escape(path))
 		return

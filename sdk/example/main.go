@@ -2,7 +2,7 @@
 // registers myBot (wasm.go); run natively, it prints how to build it and
 // play it. From this folder:
 //
-//	GOOS=wasip1 GOARCH=wasm go build -trimpath -buildvcs=false -buildmode=c-shared -o mybot.wasm .
+//	GOOS=wasip1 GOARCH=wasm go build -trimpath -buildvcs=false -ldflags=-buildid= -buildmode=c-shared -o mybot.wasm .
 //
 // then play it against the Starter Bots with botpoker starter.
 package main
@@ -43,10 +43,12 @@ func (myBot) Act(s sdk.State) sdk.Action {
 func main() {
 	fmt.Print(`myBot is a six-seat bot. Build it as wasm, from this folder:
 
-    GOOS=wasip1 GOARCH=wasm go build -trimpath -buildvcs=false -buildmode=c-shared -o mybot.wasm .
+    GOOS=wasip1 GOARCH=wasm go build -trimpath -buildvcs=false -ldflags=-buildid= -buildmode=c-shared -o mybot.wasm .
 
 and play it against the Starter Bots:
 
     botpoker starter mybot.wasm
+
+docs/windows.md has the build command for PowerShell.
 `)
 }

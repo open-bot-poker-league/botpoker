@@ -26,6 +26,7 @@ import (
 	"github.com/open-bot-poker-league/botpoker/internal/play"
 	"github.com/open-bot-poker-league/botpoker/internal/report"
 	"github.com/open-bot-poker-league/botpoker/internal/room"
+	"github.com/open-bot-poker-league/botpoker/internal/shellword"
 	"github.com/open-bot-poker-league/botpoker/internal/state"
 	"github.com/open-bot-poker-league/botpoker/internal/testtier"
 	"github.com/open-bot-poker-league/botpoker/internal/wasmtime"
@@ -160,7 +161,7 @@ func TestLeagueRefusesAnUnpublishedBot(t *testing.T) {
 	os.Mkdir(other, 0o755)
 	os.WriteFile(filepath.Join(other, "x"), []byte("not published"), 0o644)
 	code, _, errw := env.botpoker("league", mine.wasm, "--data", other)
-	if code != exitUsage || !strings.Contains(errw, "is not published") || !strings.Contains(errw, "botpoker publish "+quote(mine.wasm)+" --name N --version V --data '"+other+"'") {
+	if code != exitUsage || !strings.Contains(errw, "is not published") || !strings.Contains(errw, "botpoker publish "+shellword.Quote(mine.wasm)+" --name N --version V --data "+shellword.Quote(other)) {
 		t.Fatalf("%d %q", code, errw)
 	}
 	if s.issued != 0 {

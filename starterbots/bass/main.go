@@ -2,7 +2,7 @@
 // the bot. Edit book.yaml, check it, then build the bot:
 //
 //	go run ./starterbots/bass        # check book.yaml: every mistake, with its line
-//	GOOS=wasip1 GOARCH=wasm go build -trimpath -buildvcs=false -buildmode=c-shared -o bass.wasm ./starterbots/bass
+//	GOOS=wasip1 GOARCH=wasm go build -trimpath -buildvcs=false -ldflags=-buildid= -buildmode=c-shared -o bass.wasm ./starterbots/bass
 //
 // Run it from the repository root. The file is part of the module
 // (go:embed), so the bot needs no data file.

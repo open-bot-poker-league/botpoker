@@ -20,7 +20,7 @@ A search bot: at every decision it runs Monte Carlo tree search from the current
 From the repository root:
 
 ```sh
-GOOS=wasip1 GOARCH=wasm go build -trimpath -buildvcs=false -buildmode=c-shared -o archerfish.wasm ./starterbots/archerfish
+GOOS=wasip1 GOARCH=wasm go build -trimpath -buildvcs=false -ldflags=-buildid= -buildmode=c-shared -o archerfish.wasm ./starterbots/archerfish
 ```
 
 [The Starter Bots' README](../README.md) says how to build all six.

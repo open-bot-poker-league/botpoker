@@ -20,7 +20,7 @@ A rules bot: its strategy is the rule file `book.yaml`, read by the SDK's rule e
 From the repository root:
 
 ```sh
-GOOS=wasip1 GOARCH=wasm go build -trimpath -buildvcs=false -buildmode=c-shared -o bass.wasm ./starterbots/bass
+GOOS=wasip1 GOARCH=wasm go build -trimpath -buildvcs=false -ldflags=-buildid= -buildmode=c-shared -o bass.wasm ./starterbots/bass
 ```
 
 [The Starter Bots' README](../README.md) says how to build all six.

@@ -94,12 +94,15 @@ func build(bot, data string) error {
 // module out (from root, if it is not absolute). A built bot is published,
 // for anyone to download, so it is built with -trimpath: without it the
 // module names this computer's folders, the ones the source, Go and the
-// module cache are in. With it and -buildvcs=false (which leaves out the
-// git commit a checkout is at), one source and one version of Go build
-// the same bytes, so the same fingerprint, from a checkout or an unpacked
-// copy, in any folder.
+// module cache are in. -buildvcs=false leaves out the git commit a
+// checkout is at, and -ldflags=-buildid= Go's build ID, which changes with
+// anything compiled, even if the module stays the same without it: the
+// SDK's version number, say. With all three, one source and one version of
+// Go build the same bytes, so the same fingerprint, from a checkout or an
+// unpacked copy, in any folder, and in the next version of the SDK if
+// nothing the bot uses has changed.
 func compile(root, src, out string) error {
-	cmd := exec.Command("go", "build", "-trimpath", "-buildvcs=false", "-buildmode=c-shared", "-o", out, "./"+filepath.ToSlash(src))
+	cmd := exec.Command("go", "build", "-trimpath", "-buildvcs=false", "-ldflags=-buildid=", "-buildmode=c-shared", "-o", out, "./"+filepath.ToSlash(src))
 	cmd.Dir = root
 	cmd.Env = append(os.Environ(), "GOOS=wasip1", "GOARCH=wasm")
 	cmd.Stdout, cmd.Stderr = os.Stderr, os.Stderr

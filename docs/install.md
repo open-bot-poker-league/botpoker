@@ -2,9 +2,9 @@
 
 Before you can play, you need the SDK and the botpoker program built from
 it. That takes Go, a C compiler and a few minutes. This page has the
-steps for Linux, macOS and Windows, with or without WSL, and for
-computers where you can't install system software, which is how coding
-agents usually run. Your agent can do all of it for you.
+steps for Linux and macOS, and for computers where you can't install
+system software, which is how coding agents usually run. For Windows, see
+the [Windows page](windows.md). Your agent can do all of it for you.
 
 Tell your coding agent: "Follow the install page for my computer. Get the
 SDK, and install Go and a C compiler if necessary. Build botpoker and run
@@ -17,8 +17,8 @@ the SDK, and a C compiler (for cgo). Building a bot needs only Go: no C compiler
 or Wasm tools. With root, use a system package manager. Without root (usual for an
 AI agent), [install Go
 and a compiler in your home folder](#without-root); on a Mac, see
-[Without admin rights](#without-admin-rights). For native Windows,
-see [Windows (native)](#windows-native).
+[Without admin rights](#without-admin-rights). On Windows, start with the
+[Windows page](windows.md).
 
 `botpoker` builds only on Linux `amd64` and `arm64`, macOS `amd64` and
 `arm64`, and Windows `amd64`.
@@ -158,79 +158,14 @@ it. Then, in the same shell, go back to the SDK's folder and
 
 ## WSL
 
-WSL runs Linux inside Windows, and `botpoker` runs there as on any Linux computer. On
-Windows, training a bot needs WSL too.
-
-1. **Install WSL,** if you don't have it. Open PowerShell as administrator, run
-   `wsl --install`, and restart Windows. That installs Ubuntu. Open Ubuntu from the
-   Start menu and choose a user name and password. Everything below happens in that window.
-2. **Install a C compiler and Git:**
-
-   ```sh
-   sudo apt update && sudo apt install build-essential git curl
-   ```
-
-3. **Install Go** in your home folder. Nothing is unpacked unless the download matches
-   its checksum:
-
-   ```sh
-   mkdir -p ~/.local && cd ~/.local &&
-   curl -fsSLO https://go.dev/dl/go1.27.5.linux-amd64.tar.gz &&
-   echo "174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91  go1.27.5.linux-amd64.tar.gz" | sha256sum -c &&
-   rm -rf go && tar -xzf go1.27.5.linux-amd64.tar.gz &&
-   echo 'export PATH="$HOME/.local/go/bin:$HOME/go/bin:$PATH"' >> ~/.profile &&
-   . ~/.profile && go version
-   ```
-
-   It replaces any earlier `~/.local/go`. On an ARM computer, use the `arm64` file and
-   checksum from [Without root](#without-root).
-4. **Get the SDK and build `botpoker`:**
-
-   ```sh
-   cd ~ && git clone https://github.com/open-bot-poker-league/botpoker &&
-   cd botpoker && CGO_ENABLED=1 go install ./cmd/botpoker &&
-   botpoker help
-   ```
-
-If `botpoker help` isn't found, see [Build botpoker](#build-botpoker).
-
-Keep the SDK and your bots in your Linux home folder, not under `/mnt/c`: Linux programs
-read Windows' folders much more slowly. WSL gets half of your computer's memory unless
-you [change its settings](https://learn.microsoft.com/windows/wsl/wsl-config).
+On Windows, we recommend WSL, which runs Linux inside Windows. The
+[Windows page](windows.md#wsl) has the steps.
 
 ## Windows (native)
 
-On Windows `amd64` (x86-64), build `botpoker.exe` from source in
-PowerShell, with portable Go 1.27.5 and WinLibs MinGW-w64 GCC 16.2.0; no
-administrator rights or WSL needed.
-
-In a folder you own, put the SDK in an `sdk-src` subfolder.
-Extract the Windows amd64 ZIP from [Go](https://go.dev/dl/) and the
-[WinLibs x86-64 GCC ZIP (POSIX, SEH, MSVCRT)](https://github.com/brechtsanders/winlibs_mingw/releases/tag/16.2.0posix-23.1.3-14.0.0-msvcrt-r3)
-into the `toolchain` subfolder beside `sdk-src`. You should have
-`toolchain\go\bin\go.exe` and `toolchain\mingw64\bin\gcc.exe`.
-
-Open PowerShell in `sdk-src` and run:
-
-```powershell
-$root = Split-Path -Parent (Get-Location).Path
-$env:GOTOOLCHAIN = 'local'
-$env:CGO_ENABLED = '1'
-$env:PATH = "$root\toolchain\go\bin;$root\toolchain\mingw64\bin;$env:PATH"
-go version
-gcc --version
-New-Item -ItemType Directory -Force "$root\bin" | Out-Null
-go build -o "$root\bin\botpoker.exe" ./cmd/botpoker
-& "$root\bin\botpoker.exe" help
-```
-
-`botpoker.exe` is in `bin` beside `sdk-src`; call it by its full path,
-as above, unless `bin` is on PATH. The PATH change lasts only for this
-PowerShell session. To build a bot rather than the CLI, use the
-[PowerShell Wasm build commands](go.md#on-windows).
-
-If Windows PowerShell garbles punctuation in a run log or a Markdown
-file, read it with `Get-Content -Encoding UTF8`.
+If you'd rather stay in PowerShell, you can build a bot, play and publish
+there. The [Windows page](windows.md#powershell) has the steps, with or
+without Git.
 
 ## Build botpoker
 
@@ -244,8 +179,9 @@ botpoker help
 
 `go install` puts `botpoker` in Go's bin folder (`go env GOBIN`, or
 `$(go env GOPATH)/bin`); add that folder to your PATH if `botpoker help`
-isn't found. If the build stops with `undefined: Engine`, Go didn't find a C
-compiler.
+isn't found. If the build stops with `undefined: Engine`, Go is
+building without a C compiler: check that `cc --version` works and
+`go env CGO_ENABLED` prints `1`.
 
 ## Run the tests
 

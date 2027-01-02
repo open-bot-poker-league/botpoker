@@ -38,10 +38,11 @@ Piranha and Sturgeon need separate data files to play; see
 
 ## Build one
 
-From the repository root, for any of the six (here Perch):
+From the repository root, for any of the six (here Perch; in PowerShell,
+[build it like this](../docs/windows.md#build-a-bot-in-go)):
 
 ```sh
-GOOS=wasip1 GOARCH=wasm go build -trimpath -buildvcs=false -buildmode=c-shared -o perch.wasm ./starterbots/perch
+GOOS=wasip1 GOARCH=wasm go build -trimpath -buildvcs=false -ldflags=-buildid= -buildmode=c-shared -o perch.wasm ./starterbots/perch
 ```
 
 This needs no data, even for Piranha and Sturgeon: they read it when they start. `docs/go.md` has the command for a bot in your own folder.
@@ -62,5 +63,7 @@ Piranha's and Sturgeon's files are published with them in the pool. `botpoker st
 FP='the full fingerprint'
 botpoker starter mybot.wasm --data "${BOTPOKER_HOME:-$HOME/.botpoker}/bots/$FP/data"
 ```
+
+In PowerShell, [set it like this](../docs/windows.md#use-a-starter-bots-data).
 
 Any `botpoker` command that takes a bot takes `--data` the same way.

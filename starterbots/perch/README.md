@@ -20,7 +20,7 @@ Plain Go, no rule engine: eleven rules read top to bottom in `Decide` (`perch.go
 From the repository root:
 
 ```sh
-GOOS=wasip1 GOARCH=wasm go build -trimpath -buildvcs=false -buildmode=c-shared -o perch.wasm ./starterbots/perch
+GOOS=wasip1 GOARCH=wasm go build -trimpath -buildvcs=false -ldflags=-buildid= -buildmode=c-shared -o perch.wasm ./starterbots/perch
 ```
 
 [The Starter Bots' README](../README.md) says how to build all six.

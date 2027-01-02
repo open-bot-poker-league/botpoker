@@ -3,6 +3,7 @@ package report
 import (
 	"bytes"
 	"errors"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -69,8 +70,12 @@ func TestASessionOfManyRuns(t *testing.T) {
 		}
 	}
 	// One file is named for the whole session only if it has every finished table.
-	r.DBPath, r.Tables[2].HandsPath = "/r/1/session.sqlite", ""
-	for _, want := range []string{"\nSQLite, table 1: gone, it was at /r/1/session.sqlite\n", "\nSQLite: gone, it was at /r/1/session.sqlite\n"} {
+	path, err := filepath.Abs("/r/1/session.sqlite") // with a drive, on Windows
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.DBPath, r.Tables[0].HandsPath, r.Tables[2].HandsPath = path, path, ""
+	for _, want := range []string{"\nSQLite, table 1: gone, it was at " + path + "\n", "\nSQLite: gone, it was at " + path + "\n"} {
 		var out bytes.Buffer
 		if err := Summary(&out, r); err != nil || !strings.Contains(out.String(), want) {
 			t.Errorf("%v: lacks %q:\n%s", err, want, out.String())

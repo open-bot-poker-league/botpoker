@@ -6,6 +6,9 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -477,6 +480,71 @@ func TestReportOnACopiedFolder(t *testing.T) {
 	}
 	if must(readText(summary)) != text {
 		t.Error("the summary changed")
+	}
+}
+
+// A run's folder from another system: its hands are found in it, by report alone
+// and with another run. Without them it says where the run was made and where it
+// looked. feedback sends its scores.
+func TestARunFromAnotherSystem(t *testing.T) {
+	t.Parallel()
+	s, mine, home, env := leagueOf(t, must(smallBot()))
+	s.hands = 20
+	if code, _, errw := env.botpoker("league", mine.wasm, "--data", mine.data); code != exitOK {
+		t.Fatalf("exit %d: %s", code, errw)
+	}
+	dir := must(filepath.EvalSymlinks(glob(t, filepath.Join(home, "runs", "*"))[0]))
+	there := `C:\Users\Ann B\.botpoker\runs\x-league-y\`
+	if runtime.GOOS == "windows" {
+		there = "/home/ann/.botpoker/runs/x-league-y/"
+	}
+	results := filepath.Join(dir, "results.json")
+	var r map[string]any
+	if err := json.Unmarshal(must(os.ReadFile(results)), &r); err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []string{"db_path", "results_path", "log_path", "hands_path"} {
+		r[k] = there + filepath.Base(r[k].(string))
+	}
+	for _, table := range r["tables"].([]any) {
+		table.(map[string]any)["hands_path"] = r["db_path"]
+	}
+	if err := os.WriteFile(results, must(json.Marshal(r)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	db := filepath.Join(dir, "session.sqlite")
+	code, out, errw := env.botpoker("report", dir)
+	if code != exitOK || errw != "" || !strings.Contains(out, "B): "+db+"\n") || strings.Contains(out, there) {
+		t.Errorf("exit %d: %s%s", code, out, errw)
+	}
+	var printed struct {
+		RunDir string `json:"run_dir"`
+		Hands  string `json:"hands_path"`
+	}
+	code, out, errw = env.botpoker("report", dir, "--json")
+	if err := json.Unmarshal([]byte(out), &printed); err != nil || code != exitOK || printed.RunDir != dir || printed.Hands != db {
+		t.Errorf("--json: exit %d, %v, %+v: %s", code, err, printed, errw)
+	}
+
+	var sent []byte
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		sent, _ = io.ReadAll(r.Body)
+		w.WriteHeader(http.StatusCreated)
+		io.WriteString(w, `{"id":"x"}`)
+	}))
+	defer srv.Close()
+	if code, _, errw := env.botpoker("feedback", "hi", "--run", dir, "--server", srv.URL); code != exitOK || !bytes.Contains(sent, []byte(`"run": {`)) || bytes.Contains(sent, []byte("x-league-y")) {
+		t.Errorf("feedback: exit %d: %s\n%s", code, errw, sent)
+	}
+
+	if err := os.Remove(db); err != nil {
+		t.Fatal(err)
+	}
+	code, out, errw = env.botpoker("report", dir)
+	where := dir + ". The run was made on another system, where it was " + there + "session.sqlite\n"
+	if code != exitOK || !strings.HasSuffix(errw, ": the file with its hands isn't in "+where) || !strings.Contains(out, "SQLite: not in "+where) {
+		t.Errorf("without its hands: exit %d: %s%s", code, out, errw)
 	}
 }
 

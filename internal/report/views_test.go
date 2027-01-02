@@ -37,6 +37,14 @@ func openDB(t *testing.T, path, query string) *sql.DB {
 	return db
 }
 
+// remove removes the file at path, if it is there.
+func remove(t *testing.T, path string) {
+	t.Helper()
+	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		t.Fatal(err)
+	}
+}
+
 // played is a starter run in dir with its session.sqlite: package spots' sample
 // of two tables, each hand of it 40 times.
 func played(t *testing.T, dir string) Results {
@@ -55,6 +63,9 @@ func played(t *testing.T, dir string) Results {
 		more += fmt.Sprintf("WITH RECURSIVE k(k) AS (SELECT 1 UNION ALL SELECT k+1 FROM k WHERE k < 39) INSERT INTO %s SELECT table_no, hand + 100*k, %s FROM %s, k;", table, columns, table)
 	}
 	if _, err := db.Exec(more + "COMMIT;"); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil { // tests move and remove the file: on Windows, not while it is open
 		t.Fatal(err)
 	}
 	r.Tables = []Table{{Table: 1, Hands: 360, Bots: []string{fp('0'), fp('1'), fp('2'), fp('3'), fp('4'), fp('5')}},
@@ -408,16 +419,25 @@ func TestAViewThatFails(t *testing.T) {
 			t.Errorf("%s: %v, %v", what, all, err)
 		}
 	}
-	for what, f := range map[string]func(io.Writer, *spots.Run) error{
-		"an error": func(w io.Writer, _ *spots.Run) error { io.WriteString(w, "half"); return errors.New("no room") },
-		"a panic":  func(w io.Writer, _ *spots.Run) error { io.WriteString(w, "half"); panic("no room") },
+	for what, f := range map[string]func() error{
+		"an error": func() error { return errors.New("no room") },
+		"a panic":  func() error { panic("no room") },
 	} {
-		writeHTML = f
+		var file io.Writer
+		writeHTML = func(w io.Writer, _ *spots.Run) error {
+			file = w
+			io.WriteString(w, "half")
+			return f()
+		}
 		v, err := WriteViews(context.Background(), r, dir, false)
 		if err == nil || !strings.HasPrefix(err.Error(), "the run's report.html could not be written: ") || !strings.Contains(err.Error(), "no room") || strings.Contains(err.Error(), "summary.md") || v == nil || v.HTML != "" || v.Summary == "" {
 			t.Errorf("%s: %+v, %v", what, v, err)
 		}
 		left(what)
+		// Left open, the file would stay in the folder on Windows.
+		if _, err := io.WriteString(file, "more"); !errors.Is(err, os.ErrClosed) {
+			t.Errorf("%s: the file it was writing is still open: %v", what, err)
+		}
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	writeHTML = func(w io.Writer, _ *spots.Run) error {
@@ -480,6 +500,9 @@ func TestAViewWrittenAgain(t *testing.T) {
 	if _, err := db.Exec("DELETE FROM hands WHERE table_no=2; DELETE FROM seats WHERE table_no=2; DELETE FROM actions WHERE table_no=2"); err != nil {
 		t.Fatal(err)
 	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
 	stays := func(what, kept, why string) {
 		t.Helper()
 		had := readFileString(t, page)
@@ -528,7 +551,7 @@ func TestAViewWrittenAgain(t *testing.T) {
 			t.Errorf("%d hands before: the summary is\n%s", hands, got)
 		}
 	}
-	os.Remove(summary)
+	remove(t, summary)
 	if v, _, err := again(); err != nil || v == nil || v.Kept != "" || v.Summary == "" {
 		t.Errorf("with no summary there: %+v, %v", v, err)
 	}
@@ -537,7 +560,6 @@ func TestAViewWrittenAgain(t *testing.T) {
 	if err := os.WriteFile(summary, []byte(said), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	db.Close()
 	if err := os.WriteFile(path, []byte("SQLite format 3"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -547,11 +569,11 @@ func TestAViewWrittenAgain(t *testing.T) {
 		t.Fatal(err)
 	}
 	stays("no file", none, "tables 1 and 2: the file with its hands is gone: "+r.DBPath)
-	os.Remove(summary)
+	remove(t, summary)
 	if v, text, err := again(); v == nil || v.Summary != "" || v.HTML != page || err == nil || !strings.Contains(text, "The page is left as it was: none of your bot's hands can be read now.\n") {
 		t.Errorf("only the page: %+v, %v\n%s", v, err, text)
 	}
-	os.Remove(page)
+	remove(t, page)
 	if v, _, err := again(); v != nil || err == nil || !strings.Contains(err.Error(), "is gone: "+r.DBPath) {
 		t.Errorf("no files: %+v, %v", v, err)
 	}

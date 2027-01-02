@@ -22,6 +22,7 @@ import (
 	"github.com/open-bot-poker-league/botpoker/internal/report"
 	"github.com/open-bot-poker-league/botpoker/internal/scores/tally"
 	"github.com/open-bot-poker-league/botpoker/internal/sessiondb"
+	"github.com/open-bot-poker-league/botpoker/internal/shellword"
 	"github.com/open-bot-poker-league/botpoker/internal/state"
 )
 
@@ -232,7 +233,7 @@ func dataFlag(data string) string {
 	if data == "" {
 		return ""
 	}
-	return " --data " + quote(data)
+	return " --data " + shellword.Quote(data)
 }
 
 // serverFlag is the --server flag that names base again, "" if a command finds
@@ -241,7 +242,7 @@ func dataFlag(data string) string {
 func serverFlag(base config.Value) string {
 	switch base.From {
 	case "flag", "env " + config.ServerEnv:
-		return " --server " + quote(base.Value)
+		return " --server " + shellword.Quote(base.Value)
 	}
 	return ""
 }

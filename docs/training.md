@@ -56,7 +56,7 @@ python3 -m venv .venv
 .venv/bin/python check.py
 ```
 
-On macOS, leave out `--index-url` and its address. On Windows, use WSL.
+On macOS, leave out `--index-url` and its address. On Windows, use [WSL](windows.md#wsl).
 
 Then download a starting point, check it, and train:
 
@@ -90,7 +90,7 @@ SHA-256 in two places: `weightsSHA` in `starterbots/piranha/main.go`, and
 `starterbots/piranha/data.sha256`. Then, from the SDK's folder:
 
 ```sh
-GOOS=wasip1 GOARCH=wasm go build -trimpath -buildvcs=false -buildmode=c-shared -o mine.wasm ./starterbots/piranha
+GOOS=wasip1 GOARCH=wasm go build -trimpath -buildvcs=false -ldflags=-buildid= -buildmode=c-shared -o mine.wasm ./starterbots/piranha
 mkdir mine && cp starterbots/piranha/train/runs/first/piranha.bin mine/
 botpoker starter mine.wasm --data mine
 ```

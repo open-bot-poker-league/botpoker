@@ -12,11 +12,14 @@ server behind [openbotpokerleague.org](https://openbotpokerleague.org) has
 
 Tell your coding agent:
 
-> Clone https://github.com/open-bot-poker-league/botpoker and read its
-> README. Set up what it needs, help me pick a Starter Bot to copy, and
-> play my copy against the Starter Bots.
+> Read the README at https://github.com/open-bot-poker-league/botpoker and
+> set up what it needs on my computer. Then help me pick a Starter Bot to
+> copy, and play my copy against the Starter Bots.
 
-Or do it yourself, with Go and a C compiler
+**On Windows,** start with the [Windows page](docs/windows.md). We recommend
+WSL, where every command below works as written. PowerShell works too.
+
+Or do it yourself, with Git, Go and a C compiler
 ([Install Guide](docs/install.md)):
 
 ```sh
@@ -26,7 +29,7 @@ go build -o botpoker ./cmd/botpoker
 go run ./starterbots/copy bass ../mybot
 cd ../mybot
 go mod tidy
-GOOS=wasip1 GOARCH=wasm go build -trimpath -buildvcs=false -buildmode=c-shared -o mybot.wasm .
+GOOS=wasip1 GOARCH=wasm go build -trimpath -buildvcs=false -ldflags=-buildid= -buildmode=c-shared -o mybot.wasm .
 ../botpoker/botpoker starter mybot.wasm
 ```
 

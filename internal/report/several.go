@@ -510,9 +510,12 @@ func luckOf(run *spots.Run, hands int) string {
 }
 
 // In is r with the paths of the files that are in dir, its folder, which may
-// have been moved or copied since they were written down.
+// have been moved or copied since they were written down, to another system too.
 func In(dir string, r Results) Results {
 	here := func(path string) string {
+		if elsewhere(path) {
+			return cmp.Or(foundIn(dir, path), path)
+		}
 		if path != "" {
 			if p := filepath.Join(dir, filepath.Base(path)); isFile(p) {
 				return p
@@ -522,6 +525,9 @@ func In(dir string, r Results) Results {
 	}
 	old := r.DBPath
 	r.DBPath, r.ResultsPath, r.LogPath = here(r.DBPath), here(r.ResultsPath), here(r.LogPath)
+	if elsewhere(r.ResultsPath) {
+		r.ResultsPath = state.RunIn(dir).Results // r is from there, whatever it says
+	}
 	r.Tables = slices.Clone(r.Tables)
 	for i := range r.Tables {
 		if r.Tables[i].HandsPath == old {

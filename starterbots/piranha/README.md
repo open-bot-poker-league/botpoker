@@ -20,7 +20,7 @@ A neural-net bot: it encodes what its seat sees (`nn/encode.go`), runs a residua
 From the repository root:
 
 ```sh
-GOOS=wasip1 GOARCH=wasm go build -trimpath -buildvcs=false -buildmode=c-shared -o piranha.wasm ./starterbots/piranha
+GOOS=wasip1 GOARCH=wasm go build -trimpath -buildvcs=false -ldflags=-buildid= -buildmode=c-shared -o piranha.wasm ./starterbots/piranha
 ```
 
 [The Starter Bots' README](../README.md) says how to build all six, and how to run one with data from the pool.

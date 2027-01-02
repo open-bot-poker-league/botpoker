@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -24,7 +25,11 @@ import (
 // named is a run of played's two tables, dealt from seed on day of a month.
 func named(t *testing.T, name string, day int, seed uint64) Named {
 	t.Helper()
-	dir := filepath.Join(t.TempDir(), name)
+	folder := name
+	if runtime.GOOS == "windows" { // no name of a folder holds a '|' there
+		folder = strings.ReplaceAll(name, "|", "_")
+	}
+	dir := filepath.Join(t.TempDir(), folder)
 	if err := os.Mkdir(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -187,7 +192,7 @@ func TestHowManyHandsTheHintsAreFrom(t *testing.T) {
 		if err := errors.Join(s.JSON(&printed), json.Unmarshal(printed.Bytes(), &o)); err != nil || o.Result.Hands != 1280 || o.Read != want {
 			t.Errorf("%v, not %d hands of 1280: %s", err, want, printed.String())
 		}
-		os.Remove(b.Results.DBPath)
+		remove(t, b.Results.DBPath)
 	}
 }
 
@@ -265,7 +270,7 @@ func TestEachTableOnce(t *testing.T) {
 		}
 		// A session's newest run counts as it stands, whatever can be read.
 		old, late := session(named(t, "old", 1, 0)), session(named(t, "late", 2, 0))
-		os.Remove(late.Results.DBPath)
+		remove(t, late.Results.DBPath)
 		if parts, _ := Choose([]Named{old, late}); parts[0].Name != "late" {
 			t.Errorf("not the newest run of a session: %s", parts[0].Name)
 		}
@@ -348,7 +353,7 @@ func TestEachTableOnce(t *testing.T) {
 			t.Errorf("%q", parts.Notes())
 		}
 
-		os.Remove(a.Results.DBPath) // the longer one counts all the same
+		remove(t, a.Results.DBPath) // the longer one counts all the same
 		if n, _ := parts.One(); n.Name != "a" {
 			t.Errorf("%+v", n.Name)
 		}
@@ -416,7 +421,7 @@ func TestRunsThatAreNoReport(t *testing.T) {
 // many hands for a page are too many over all the runs.
 func TestSeveralRunsAtTheEdges(t *testing.T) {
 	a, b := named(t, "a|b", 1, 5), named(t, "b", 2, 6)
-	os.Remove(b.Results.DBPath)
+	remove(t, b.Results.DBPath)
 	s, page, summary := several(t, a, b)
 	if page.Result.Hands != 1280 || len(page.Hands) != 640 || page.Tables[2].Missing == "" || page.Tables[0].Missing != "" {
 		t.Errorf("%+v, %d hands", page.Tables, len(page.Hands))
@@ -439,7 +444,7 @@ func TestSeveralRunsAtTheEdges(t *testing.T) {
 	if s, _, _ = several(t, a, b); s.Views.HTML == "" {
 		t.Errorf("%+v", s.Views)
 	}
-	os.Remove(a.Results.DBPath)
+	remove(t, a.Results.DBPath)
 	if s, _, summary = several(t, a, b); s.Views.HTML != "" || s.Views.NoHTML == "" || strings.Contains(summary, "NaN") || strings.Contains(summary, "stands out") {
 		t.Errorf("%+v\n%s", s.Views, summary)
 	}

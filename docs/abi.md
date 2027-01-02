@@ -208,7 +208,8 @@ later and its WebAssembly target:
 
 ```sh
 rustup target add wasm32-wasip1
-cargo new --lib mybot && cd mybot
+cargo new --lib mybot
+cd mybot
 ```
 
 Add this to `Cargo.toml`:

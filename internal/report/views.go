@@ -215,7 +215,9 @@ func sourcesOf(r Results) (sources []spots.Source, none []int) {
 			path = r.DBPath
 		}
 		src := spots.Source{Bots: t.Bots, Score: score, Path: path}
-		if path != "" {
+		if elsewhere(path) {
+			src.Path, src.Lost, src.Looked = "", path, filepath.Dir(r.ResultsPath)
+		} else if path != "" {
 			if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
 				src.Path, src.Lost = "", path
 			}
@@ -240,7 +242,10 @@ func writeFile(ctx context.Context, path string, write func(io.Writer) error) er
 	if err != nil {
 		return err
 	}
-	defer os.Remove(tmp.Name())
+	defer func() {
+		tmp.Close() // open still if write panicked, and Windows removes no open file
+		os.Remove(tmp.Name())
+	}()
 	if err = write(&untilDone{ctx, tmp}); err == nil {
 		err = tmp.Sync() // before the rename, or a power cut could leave an empty file
 	}

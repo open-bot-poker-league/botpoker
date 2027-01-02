@@ -30,10 +30,11 @@ botpoker starter mybot.wasm [--data DIR] [--hands N] [--seed N]
 Plays your bot against the Starter Bots, privately on your computer:
 10,000 hands unless you say otherwise. Use the same `--seed` (not 0) to
 compare two versions of your bot in the same chairs, on the same cards, as
-long as the Starter Bots stay the same and neither version is an unchanged
-copy of one. An unchanged copy plays fewer tables or, with too few others
-left, none: change it first. The command's old name, `beginner`, still
-works.
+long as the Starter Bots stay the same and neither version has the same
+[fingerprint](#fingerprints) as one of them. A bot that does plays fewer
+tables or, with too few others left, none: change it first. A copy made
+with `starterbots/copy` has its own fingerprint, even before you change it.
+The command's old name, `beginner`, still works.
 
 ### `botpoker table`
 
@@ -169,7 +170,8 @@ same command again, or look at `botpoker bots`.
 
 A fingerprint is a code made from your bot's wasm file and its data files.
 Change any of them and it's a new bot. Rebuilding can change it too, for
-example with another version of Go, so publish the same files you tested.
+example with another version of Go or another module name, so publish the
+same files you tested.
 
 ## Your account
 

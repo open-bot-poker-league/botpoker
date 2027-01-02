@@ -15,14 +15,20 @@ The SDK and `botpoker`. The [Install Guide](install.md) sets them up.
 ## Your first bot
 
 Start from Perch, a Starter Bot that also comes in Python. From the SDK's
-folder, make your bot's folder beside it and play it against the Starter
-Bots:
+folder, make your bot's folder beside it. Do this only once, as it would put
+the original `bot.py` back (in PowerShell,
+[use these commands](windows.md#build-a-bot-in-python)):
 
 ```sh
 mkdir ../mybot-data
 cp sdk/python/perch/bot.py sdk/python/sdk.py sdk/python/stdlib.zip ../mybot-data
 cp -r sdk/python/licenses ../mybot-data
 cp LICENSE ../mybot-data/licenses/OBPL-LICENSE.txt
+```
+
+Play it against the Starter Bots, now and after each change:
+
+```sh
 botpoker starter sdk/python/pybot.wasm --data ../mybot-data
 ```
 

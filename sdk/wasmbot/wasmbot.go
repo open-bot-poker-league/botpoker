@@ -16,7 +16,7 @@
 // and build it as a WASI reactor; the bot then sees the whole table in
 // State.Seats and State.Button:
 //
-//	GOOS=wasip1 GOARCH=wasm go build -trimpath -buildvcs=false -buildmode=c-shared -o bot.wasm .
+//	GOOS=wasip1 GOARCH=wasm go build -trimpath -buildvcs=false -ldflags=-buildid= -buildmode=c-shared -o bot.wasm .
 //
 // The same package still builds and runs natively (Register only records
 // the constructor there), so a bot's own tests need no change.

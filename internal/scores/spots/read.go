@@ -20,7 +20,10 @@ type Source struct {
 	Score scores.Table // as results.json has it: what its hands must add up to
 	Path  string       // a session.sqlite; "" if none is there
 	Lost  string       // with no Path: where it was, if that is known
-	Run   int          // which of Run.Runs it is of, from 1; 0 if there is only one run
+	// Looked is the folder searched for a file that was at Lost on another
+	// system; "" if Lost is a path of this one.
+	Looked string
+	Run    int // which of Run.Runs it is of, from 1; 0 if there is only one run
 }
 
 // Read fills in r's tables, hints and hands from the tables' hands, and what
@@ -125,6 +128,9 @@ var streets = map[string]int{"preflop": 0, "flop": 1, "turn": 2, "river": 3}
 // readTable reads the hands of src that the coach's bot was in.
 func readTable(ctx context.Context, dbs map[string]*sql.DB, src Source, index map[string]int, bigBlind int) (*tableHands, error) {
 	if src.Path == "" {
+		if src.Looked != "" {
+			return nil, fmt.Errorf("the file with its hands isn't in %s. The run was made on another system, where it was %s", src.Looked, src.Lost)
+		}
 		if src.Lost != "" {
 			return nil, fmt.Errorf("the file with its hands is gone: %s", src.Lost)
 		}

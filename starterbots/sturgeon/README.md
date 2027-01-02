@@ -21,7 +21,7 @@ A blueprint bot: it plays from a strategy table computed offline by counterfactu
 From the repository root:
 
 ```sh
-GOOS=wasip1 GOARCH=wasm go build -trimpath -buildvcs=false -buildmode=c-shared -o sturgeon.wasm ./starterbots/sturgeon
+GOOS=wasip1 GOARCH=wasm go build -trimpath -buildvcs=false -ldflags=-buildid= -buildmode=c-shared -o sturgeon.wasm ./starterbots/sturgeon
 ```
 
 [The Starter Bots' README](../README.md) says how to build all six, and how to run one with data from the pool.
@@ -83,8 +83,9 @@ code. `go run ./starterbots/sturgeon/train -h` lists the settings.
 ### Play what you trained
 
 ```sh
-GOOS=wasip1 GOARCH=wasm go build -trimpath -buildvcs=false -buildmode=c-shared -o sturgeon.wasm ./starterbots/sturgeon
-mkdir mine && cp runs/first/cfr6.bp mine/
+GOOS=wasip1 GOARCH=wasm go build -trimpath -buildvcs=false -ldflags=-buildid= -buildmode=c-shared -o sturgeon.wasm ./starterbots/sturgeon
+mkdir mine
+cp runs/first/cfr6.bp mine/
 botpoker starter sturgeon.wasm --data mine
 ```
 

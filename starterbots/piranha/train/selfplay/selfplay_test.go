@@ -174,10 +174,17 @@ func TestProtocol(t *testing.T) {
 	w := zeroWeights(t)
 	dir := t.TempDir()
 	out := filepath.Join(dir, "b.bin")
+	quoted := func(path string) string { // as JSON: on Windows a path has backslashes
+		b, err := json.Marshal(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
 	lines := []string{
-		`{"weights": "` + w + `", "samples": 40, "seed": 1, "out": "` + out + `"}`,
+		`{"weights": ` + quoted(w) + `, "samples": 40, "seed": 1, "out": ` + quoted(out) + `}`,
 		`not json`,
-		`{"weights": "` + filepath.Join(dir, "none.bin") + `", "samples": 40, "out": "` + out + `"}`,
+		`{"weights": ` + quoted(filepath.Join(dir, "none.bin")) + `, "samples": 40, "out": ` + quoted(out) + `}`,
 	}
 	var stdout, stderr bytes.Buffer
 	code := run([]string{"--workers", "2", "--opponents", "", "--snapshots", "4"}, strings.NewReader(strings.Join(lines, "\n")+"\n"), &stdout, &stderr, func(string) string { return "" })
@@ -212,7 +219,7 @@ func TestProtocol(t *testing.T) {
 func buildWasm(t *testing.T, pkg string) string {
 	t.Helper()
 	wasm := filepath.Join(t.TempDir(), filepath.Base(pkg)+".wasm")
-	build := exec.Command("go", "build", "-trimpath", "-buildvcs=false", "-buildmode=c-shared", "-o", wasm, pkg)
+	build := exec.Command("go", "build", "-trimpath", "-buildvcs=false", "-ldflags=-buildid=", "-buildmode=c-shared", "-o", wasm, pkg)
 	build.Env = append(os.Environ(), "GOOS=wasip1", "GOARCH=wasm")
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("%v\n%s", err, out)

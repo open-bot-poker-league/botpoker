@@ -28,6 +28,7 @@ import (
 	"github.com/open-bot-poker-league/botpoker/internal/fingerprint"
 	"github.com/open-bot-poker-league/botpoker/internal/limits"
 	"github.com/open-bot-poker-league/botpoker/internal/session"
+	"github.com/open-bot-poker-league/botpoker/internal/shellword"
 	"github.com/open-bot-poker-league/botpoker/internal/state"
 	"github.com/open-bot-poker-league/botpoker/internal/testfs"
 	"github.com/open-bot-poker-league/botpoker/internal/testtier"
@@ -68,7 +69,7 @@ func bots(t *testing.T) map[string]string {
 			{"-o", built["illegal"], "../../internal/arena/testdata/guests/illegal"},
 		} {
 			builds.Go(func() {
-				cmd := exec.Command("go", append([]string{"build", "-trimpath", "-buildvcs=false", "-buildmode=c-shared"}, b...)...)
+				cmd := exec.Command("go", append([]string{"build", "-trimpath", "-buildvcs=false", "-ldflags=-buildid=", "-buildmode=c-shared"}, b...)...)
 				cmd.Env = append(os.Environ(), "GOOS=wasip1", "GOARCH=wasm")
 				if out, err := cmd.CombinedOutput(); err != nil {
 					mu.Lock()
@@ -263,7 +264,7 @@ func TestPublish(t *testing.T) {
 		`published "Perch" 1.0.0 by Ada, on 2026-12-19, fingerprint ` + print.Short(),
 		print.Hex,
 		"Your bot is now published: anyone who uses",
-		"To play it in the league: botpoker league " + quote(wasm) + " --data " + quote(data),
+		"To play it in the league: botpoker league " + shellword.Quote(wasm) + " --data " + shellword.Quote(data),
 		"You have 1 of the 10 bots a coach can have published.",
 	} {
 		if !strings.Contains(out, want) {
@@ -273,7 +274,7 @@ func TestPublish(t *testing.T) {
 	// Again: refused, naming the first publish.
 	code, out, errw = env.botpoker("publish", "--name", "Other", wasm, "--version", "2.0.0", "--data", data)
 	if code != exitNetwork || !strings.Contains(errw, `this bot is already published, as "Perch" 1.0.0 by Ada, on 2026-12-19`) ||
-		!strings.Contains(errw, "botpoker league "+quote(wasm)+" --data "+quote(data)) {
+		!strings.Contains(errw, "botpoker league "+shellword.Quote(wasm)+" --data "+shellword.Quote(data)) {
 		t.Fatalf("a second publish: %d\n%s\n%s", code, out, errw)
 	}
 	if len(p.bots) != 1 || p.bots[print.Hex].Name != "Perch" {
@@ -569,20 +570,13 @@ func TestPlayLine(t *testing.T) {
 		want       string
 	}{
 		{"bot.wasm", "", saved, "botpoker league bot.wasm"},
-		{"/a/my bot.wasm", "it's data", saved, `botpoker league '/a/my bot.wasm' --data 'it'\''s data'`},
+		{"/a/my bot.wasm", "it's data", saved, "botpoker league " + shellword.Quote("/a/my bot.wasm") + " --data " + shellword.Quote("it's data")},
 		{"bot.wasm", "d", flagged, "botpoker league bot.wasm --data d --server http://y:1"},
 		{"bot.wasm", "", exported, "botpoker league bot.wasm --server http://z:1"},
 	} {
 		if got := playLine(c.wasm, c.data, c.server); got != c.want {
 			t.Errorf("%q, want %q", got, c.want)
 		}
-	}
-	if _, err := exec.LookPath("sh"); err != nil && runtime.GOOS == "windows" {
-		t.Skip("no sh on this Windows to read the quoting back:", err)
-	}
-	out, err := exec.Command("sh", "-c", "printf '%s|' "+quote("it's a $HOME `x`")).Output()
-	if err != nil || string(out) != "it's a $HOME `x`|" {
-		t.Fatalf("the shell read %q, %v", out, err)
 	}
 }
 

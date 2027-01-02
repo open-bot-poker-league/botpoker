@@ -22,6 +22,7 @@ import (
 	"github.com/open-bot-poker-league/botpoker/internal/limits"
 	"github.com/open-bot-poker-league/botpoker/internal/play"
 	"github.com/open-bot-poker-league/botpoker/internal/session"
+	"github.com/open-bot-poker-league/botpoker/internal/shellword"
 	"github.com/open-bot-poker-league/botpoker/internal/version"
 )
 
@@ -429,20 +430,11 @@ func label(e client.Entry) string {
 	return fmt.Sprintf("%s %s by %s, on %s", botlabel.Quote(e.Name), botlabel.Show(e.Version), botlabel.Show(e.Coach), e.PublishedAt.UTC().Format("2006-01-02"))
 }
 
-// playLine is the command that plays the bot in the league, for a POSIX
-// shell: its paths quoted where they need it, and the server named where
+// playLine is the command that plays the bot in the league: its paths quoted
+// where the shell needs it (package shellword), and the server named where
 // serverFlag names it.
 func playLine(wasm, data string, server config.Value) string {
-	return "botpoker league " + quote(wasm) + dataFlag(data) + serverFlag(server)
-}
-
-// quote is s as one POSIX shell word: as it is if it holds only
-// characters no shell treats specially, else in single quotes.
-func quote(s string) string {
-	if s != "" && strings.Trim(s, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@%+=:,./_-") == "" {
-		return s
-	}
-	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+	return "botpoker league " + shellword.Quote(wasm) + dataFlag(data) + serverFlag(server)
 }
 
 // local is exitLocal for an error reading or writing a file on this

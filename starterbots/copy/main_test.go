@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/open-bot-poker-league/botpoker/internal/shellword"
 	"github.com/open-bot-poker-league/botpoker/internal/testtier"
 )
 
@@ -18,7 +19,10 @@ const root = "../.."
 // at the copy, a go.mod that replaces the SDK by a relative path, and
 // leaves out (saying so) what builds only in the SDK or isn't source.
 func TestACopy(t *testing.T) {
-	dest := filepath.Join(t.TempDir(), "mine")
+	dest := filepath.Join(t.TempDir(), "my bots", "mine") // a name to quote
+	if err := os.Mkdir(filepath.Dir(dest), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	var out, errw bytes.Buffer
 	if code := run([]string{"stickleback", dest}, root, &out, &errw); code != 0 {
 		t.Fatalf("exit %d: %s", code, errw.String())
@@ -70,6 +74,12 @@ func TestACopy(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "left out train/: the trainer") || !strings.Contains(out.String(), "finds the SDK at "+rel+",") {
 		t.Errorf("printed:\n%s", out.String())
+	}
+	// PowerShell splits a word that starts with a dash at a dot.
+	for _, want := range []string{"run go mod edit \"-replace=" + sdk + "=NEW\" in the copy", "\nnext: " + shellword.In(dest, "go mod tidy") + "\n"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("no %q in what it printed:\n%s", want, out.String())
+		}
 	}
 }
 
@@ -209,7 +219,7 @@ func offline(t *testing.T, bot, dest, root string) {
 		{"mod", "tidy"},
 		{"vet", "./..."},
 		{"test", "-count=1", "./..."},
-		{"build", "-trimpath", "-buildvcs=false", "-buildmode=c-shared", "-o", "bot.wasm", "."},
+		{"build", "-trimpath", "-buildvcs=false", "-ldflags=-buildid=", "-buildmode=c-shared", "-o", "bot.wasm", "."},
 	} {
 		cmd := exec.Command("go", args...)
 		cmd.Dir, cmd.Env = dest, append(env, "PWD="+dest)

@@ -26,7 +26,7 @@ func buildWasm(t *testing.T, dir, name, pkg, genomeFile string) string {
 		t.Fatal(err)
 	}
 	wasm := filepath.Join(dir, name, name+".wasm")
-	args := []string{"build", "-trimpath", "-buildvcs=false", "-buildmode=c-shared", "-o", wasm}
+	args := []string{"build", "-trimpath", "-buildvcs=false", "-ldflags=-buildid=", "-buildmode=c-shared", "-o", wasm}
 	if genomeFile != "" {
 		shipped, err := filepath.Abs("../genome.json")
 		if err != nil {

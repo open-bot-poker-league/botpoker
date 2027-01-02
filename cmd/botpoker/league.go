@@ -24,6 +24,7 @@ import (
 	"github.com/open-bot-poker-league/botpoker/internal/session"
 	"github.com/open-bot-poker-league/botpoker/internal/sessiondb"
 	"github.com/open-bot-poker-league/botpoker/internal/sessionid"
+	"github.com/open-bot-poker-league/botpoker/internal/shellword"
 	"github.com/open-bot-poker-league/botpoker/internal/state"
 )
 
@@ -219,7 +220,7 @@ func (s *sessionRun) start(ctx context.Context) error {
 		return retired()
 	case me.Fingerprint == "":
 		return &stop{code: exitUsage, err: fmt.Errorf("this bot (fingerprint %s) is not published on %s; a league session plays published bots. Publish it first:\n  %s",
-			print.Short(), s.c.Base(), s.typed(fmt.Sprintf("publish %s --name N --version V%s", quote(s.wasm), dataFlag(s.data))))}
+			print.Short(), s.c.Base(), s.typed(fmt.Sprintf("publish %s --name N --version V%s", shellword.Quote(s.wasm), dataFlag(s.data))))}
 	case !isMine:
 		return &stop{code: exitUsage, err: fmt.Errorf("this bot (fingerprint %s) was published on %s by %s, not by the coach you are signed in as; a league session plays your own published bots (%s lists them)",
 			print.Short(), s.c.Base(), botlabel.Show(me.Coach), s.typed("bots"))}
@@ -332,7 +333,7 @@ func (s *sessionRun) checkMine(ctx context.Context, print fingerprint.Print, me 
 			return &stop{code: exitBot, err: fmt.Errorf(`your bot would not load with the %s of memory it may use in a league session, so no session was asked for. It does load with more.
 That limit is set by the memory it used in the check when it was published. The same files can't be published again, so to raise it change the bot and publish that as a new version, which is checked anew:
   %s
-It stopped so: %w`, size(int64(allowed)), s.typed(fmt.Sprintf("publish %s --name N --version V%s", quote(s.wasm), dataFlag(s.data))), noted(err))}
+It stopped so: %w`, size(int64(allowed)), s.typed(fmt.Sprintf("publish %s --name N --version V%s", shellword.Quote(s.wasm), dataFlag(s.data))), noted(err))}
 		}
 		if ctx.Err() != nil {
 			return interrupted()

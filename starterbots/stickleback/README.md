@@ -19,7 +19,7 @@ A rule-based bot: position and hand strength set its opening ranges, and board t
 From the repository root:
 
 ```sh
-GOOS=wasip1 GOARCH=wasm go build -trimpath -buildvcs=false -buildmode=c-shared -o stickleback.wasm ./starterbots/stickleback
+GOOS=wasip1 GOARCH=wasm go build -trimpath -buildvcs=false -ldflags=-buildid= -buildmode=c-shared -o stickleback.wasm ./starterbots/stickleback
 ```
 
 [The Starter Bots' README](../README.md) says how to build all six.
@@ -75,7 +75,7 @@ Copy the winner over the bot's own numbers, then build and play:
 
 ```sh
 cp runs/first/genome.json starterbots/stickleback/genome.json
-GOOS=wasip1 GOARCH=wasm go build -trimpath -buildvcs=false -buildmode=c-shared -o stickleback.wasm ./starterbots/stickleback
+GOOS=wasip1 GOARCH=wasm go build -trimpath -buildvcs=false -ldflags=-buildid= -buildmode=c-shared -o stickleback.wasm ./starterbots/stickleback
 botpoker starter stickleback.wasm
 ```
 
